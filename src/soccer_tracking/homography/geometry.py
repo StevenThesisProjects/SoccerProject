@@ -35,8 +35,17 @@ def meter2pixel(xy, H_img2m: np.ndarray) -> np.ndarray:
 
 
 def normalize_h(H: np.ndarray) -> np.ndarray:
+    """Chuẩn hoá H (image -> pitch): |H[2,2]| = 1 và DẤU chuẩn H[2,1] > 0.
+
+    Toạ độ thuần nhất xác định sai khác một hệ số, nhưng ta dùng dấu của w để loại điểm phía trên
+    đường chân trời (w <= 0). Camera nhìn chúc xuống => đi xuống trong ảnh thì w tăng => h32 > 0.
+    Chỉ chia cho H[2,2] (âm khi góc trên-trái ảnh nằm trên chân trời) sẽ lật dấu toàn bộ.
+    """
     H = np.asarray(H, float)
-    return H / H[2, 2] if abs(H[2, 2]) > 1e-12 else H / np.linalg.norm(H)
+    H = H / abs(H[2, 2]) if abs(H[2, 2]) > 1e-12 else H / np.linalg.norm(H)
+    if H[2, 1] < 0:
+        H = -H
+    return H
 
 
 # ───────────────────────── DLT ─────────────────────────

@@ -14,7 +14,11 @@ src/soccer_tracking/
   io.py             đọc/ghi detections (.parquet/.pkl), tracks.csv, MOT txt
   step1_detect.py   Step 1 - detection
   homography/       P2: pitch template, calibration, H theo frame, pixel->mét, đánh giá
-  tracking/         BaseTracker + các tracker
+  tracking/         P3: BaseTracker, SORT, ByteTrack (Ultralytics), Pitch-KF + OC-SORT, run/tune/benchmark
+  gnn/              P3: đồ thị, MPNN edge classifier, train, GNN tracker online
+  sim/              mô phỏng trận đấu + detector có GT (tune/pretrain khi chưa có GT thật)
+  datasets/         sequence chuẩn, convert SportsMOT/SoccerNet, gom clip nhóm
+  eval/mot.py       TrackEval wrapper (HOTA, IDF1, MOTA, IDSW, Frag)
 tests/              pytest
 ```
 
@@ -54,6 +58,16 @@ Output trong `outputs/clip01/step1/`: `detections_v2.parquet`, `detections_v2.me
 from soccer_tracking.io import load_detections
 dets_by_frame, meta = load_detections("outputs/clip01/step1/detections_v2.parquet")
 ```
+
+## Chạy P3 Tracking
+
+```bash
+python -m soccer_tracking.appearance --video data/videos/test_video.mp4            # màu áo (tuỳ chọn)
+python -m soccer_tracking.tracking.run --video data/videos/test_video.mp4 \
+    --tracker bytetrack D_tuned gnn_tuned --render                                # tracks.csv/json + video
+```
+
+Chi tiết, kết quả và lệnh train GNN / tune / benchmark: [docs/tracking.md](docs/tracking.md).
 
 ## Chạy P2 Homography
 

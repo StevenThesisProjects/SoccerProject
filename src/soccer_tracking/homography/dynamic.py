@@ -27,6 +27,7 @@ import numpy as np
 from tqdm import tqdm
 
 from .common import default_dir, load_config
+from .geometry import normalize_h
 from .gmc import CameraMotion, build_mask
 from .lines import LineMap, line_residual, refine_with_lines
 from .pitch import PitchTemplate
@@ -80,8 +81,7 @@ def propagate_shot(shot: dict, grays: dict, masks: dict, lines: dict, cm: Camera
                 rec = info[t]
                 rec.update(n_inliers=r.n_inliers, inlier_ratio=round(r.inlier_ratio, 3))
                 if r.ok:
-                    Ht, fails = HK @ r.M, 0
-                    Ht = Ht / Ht[2, 2]
+                    Ht, fails = normalize_h(HK @ r.M), 0
                     rec["status"] = "tracked"
                 else:
                     fails += 1

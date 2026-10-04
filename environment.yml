@@ -22,6 +22,7 @@ dependencies:
       - ultralytics>=8.3
       - opencv-python>=4.8
       - lap>=0.5.12
-      - filterpy>=1.4.5
+      - torch_geometric>=2.5
+      - git+https://github.com/JonathonLuiten/TrackEval.git
       - ruff>=0.5
       - -e .

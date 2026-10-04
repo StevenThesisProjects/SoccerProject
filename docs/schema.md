@@ -85,22 +85,42 @@ frame_id,track_id,x1,y1,x2,y2,conf,class_id,team_id,u,v,X_m,Y_m,is_predicted
 Đọc/ghi: `save_tracks_csv(tracks, path)`, `load_tracks_csv(path)` (tự kiểm tra thiếu cột).
 TrackEval: `tracks_to_mot("tracks.csv", "tracks_mot.txt")` → `frame(1-based),id,left,top,w,h,conf,-1,-1,-1` (mặc định bỏ dòng `is_predicted=1`).
 
-## 3. Interface tracker
+## 3. Interface tracker (v2)
 
 ```python
 from soccer_tracking.tracking import BaseTracker, run_tracker
 
 class MyTracker(BaseTracker):
-    def update(self, frame_id, detections, H=None, teams=None) -> list[Track]: ...
+    def update(self, frame_id, detections, H=None, teams=None, appearance=None) -> list[Track]: ...
 
-tracks = run_tracker(MyTracker(fps=meta["video_info"]["fps"]), dets_by_frame, H_per_frame, teams_by_frame)
+tracks = run_tracker(tracker, dets_by_frame, H_per_frame, teams_by_frame, appearance_by_frame, n_frames=N)
 ```
 
-- `detections`: **toàn bộ** detection của frame (kể cả conf thấp).
-- `H`: ma trận 3×3 ảnh→sân (mét) của frame, hoặc `None` (mock).
-- `teams`: list `team_id` cùng thứ tự `detections`, hoặc `None` (mock).
+- `detections`: **toàn bộ** detection của frame (kể cả conf thấp), đã lọc class (không có bóng).
+- `H`: 3×3 ảnh→sân (mét) của frame, hoặc `None`/NaN.
+- `teams`: list `team_id` cùng thứ tự `detections` (0/1 đội, 2 trọng tài, -1 chưa biết), hoặc `None`.
+- `appearance` (thêm ở v2, tuỳ chọn): `(N, 48)` histogram màu áo (`soccer_tracking.appearance`), hoặc `None`.
 
-Mọi tracker (ByteTrack baseline, Pitch-plane KF, OC-SORT, CNN/GNN) đều theo interface này, nên M4/M5 không phải sửa code khi đổi thuật toán.
+Đã cài: `bytetrack` (Ultralytics), `sort`, `pitch` (B/C/D), `gnn` — chọn bằng tên trong `configs/tracker.yaml`.
+
+### Đầu ra tracker (`python -m soccer_tracking.tracking.run`)
+
+`outputs/<clip>/tracks/<tên_tracker>/`:
+
+| File | Nội dung |
+|---|---|
+| `tracks.csv` | schema mục 2 (dùng cho cả tracker cổ điển và GNN) |
+| `tracks_mot.txt` | MOTChallenge cho TrackEval (frame 1-based, bỏ dòng `is_predicted`) |
+| `tracks.json` | gom theo track: `{track_id, team_id, class_id, frames[], t_sec[], X[], Y[], u[], v[], conf[]}` (NaN → null) |
+| `meta.json` | cấu hình, thời gian, thống kê không cần GT, `metrics` nếu có GT |
+
+`outputs/<clip>/tracks_baseline.csv` (+ `_mot.txt`): ByteTrack baseline giao M4 (Task 3.2).
+
+### Sequence chuẩn (tune tracker / train GNN) — `datasets/seq.py`
+
+`<seq>/seqinfo.json, detections_v2.parquet, gt.txt (MOT), [H_per_frame.npy], [appearance.npy], [det_team.npy]`.
+Tạo từ clip nhóm: `python -m soccer_tracking.datasets.from_clip --video ... --split train`;
+từ SportsMOT/SoccerNet: `python -m soccer_tracking.datasets.convert_mot ...`; mô phỏng: `python -m soccer_tracking.sim.make_dataset`.
 
 ## 4. Homography (P2, chi tiết: docs/homography.md)
 

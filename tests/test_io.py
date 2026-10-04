@@ -51,7 +51,7 @@ def test_crop_from_frame():
 class EchoTracker(BaseTracker):
     """Tracker giả: mỗi detection = 1 track id theo det_id."""
 
-    def update(self, frame_id, detections, H=None, teams=None):
+    def update(self, frame_id, detections, H=None, teams=None, appearance=None):
         return [Track(frame_id, d.det_id + 1, d.bbox, d.conf, d.class_id,
                       team_id=(teams[i] if teams else -1),
                       pitch_xy=(1.0, 2.0) if H is not None else None)

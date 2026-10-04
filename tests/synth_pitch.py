@@ -5,6 +5,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from soccer_tracking.homography.geometry import normalize_h
 from soccer_tracking.homography.pitch import PitchTemplate
 
 
@@ -73,7 +74,7 @@ def make_video(path, n=40, size=(960, 540), seed=0):
                 cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (20, 200, 230), -1)
                 bb.append((x1, y1, x2, y2))
         wr.write(img)
-        H_gt.append(np.linalg.inv(H_m2img) / np.linalg.inv(H_m2img)[2, 2])
+        H_gt.append(normalize_h(np.linalg.inv(H_m2img)))
         boxes.append(np.array(bb).reshape(-1, 4))
     wr.release()
     return np.array(H_gt), boxes

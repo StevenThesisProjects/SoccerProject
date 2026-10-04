@@ -163,3 +163,29 @@ def bboxes_array(dets: Iterable[Detection]) -> np.ndarray:
     """[Detection] -> np.ndarray (N, 5) [x1, y1, x2, y2, conf] - format tracker hay dùng."""
     arr = [(*d.bbox, d.conf) for d in dets]
     return np.asarray(arr, dtype=np.float32).reshape(-1, 5)
+
+
+def save_tracks_json(df: pd.DataFrame, path: PathLike, meta: dict | None = None, fps: float = 25.0) -> Path:
+    """tracks.csv -> tracks.json gom theo track (tiện cho trajectory/heatmap, Task 5.1).
+
+    {"meta": {...}, "tracks": [{"track_id", "team_id", "class_id", "frames": [...], "t_sec": [...],
+                                "X": [...], "Y": [...], "u": [...], "v": [...], "conf": [...]}, ...]}
+    NaN -> null.
+    """
+    def clean(a):
+        return [None if not np.isfinite(x) else round(float(x), 3) for x in a]
+
+    tracks = []
+    for tid, g in df.sort_values(["track_id", "frame_id"]).groupby("track_id"):
+        tracks.append({
+            "track_id": int(tid), "team_id": int(g["team_id"].mode().iat[0]),
+            "class_id": int(g["class_id"].mode().iat[0]),
+            "frames": g["frame_id"].astype(int).tolist(), "t_sec": clean(g["frame_id"].to_numpy() / fps),
+            "X": clean(g["X_m"].to_numpy()), "Y": clean(g["Y_m"].to_numpy()),
+            "u": clean(g["u"].to_numpy()), "v": clean(g["v"].to_numpy()), "conf": clean(g["conf"].to_numpy()),
+        })
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"meta": {"schema_version": SCHEMA_VERSION, "fps": fps, **(meta or {})},
+                                "tracks": tracks}, ensure_ascii=False, default=str))
+    return path
