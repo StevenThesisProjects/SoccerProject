@@ -1,0 +1,11 @@
+# Placeholder cho tracker (Task 3.x) - C1 điền khi cài tracker.py
+tracker: bytetrack_pixel      # bytetrack_pixel | pitch_kf | pitch_kf_team | ocsort_pitch
+track_high_thresh: 0.5        # tầng 1 (high-conf)
+track_low_thresh: 0.1         # tầng 2 (low-conf) - phải >= conf của step1
+new_track_thresh: 0.6
+max_age: 30                   # frame
+max_speed_mps: 10.0           # gating trên sân (Pitch-plane KF)
+weights:
+  dist: 1.0
+  iou: 1.0
+  team: 1.0

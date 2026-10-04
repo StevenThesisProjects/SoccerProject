@@ -1,0 +1,12 @@
+# Thay @c1-github, @c2-github ... bằng username GitHub thật của từng thành viên
+*                                   @c1-github @c2-github
+/src/soccer_tracking/types.py       @c1-github @c2-github
+/src/soccer_tracking/io.py          @c1-github @c2-github
+/docs/schema.md                     @c1-github @c2-github
+/src/soccer_tracking/tracking/      @c1-github
+/src/soccer_tracking/step1_detect.py @c2-github
+/src/soccer_tracking/homography/    @c2-github
+/src/soccer_tracking/team/          @m3-github
+/src/soccer_tracking/eval/          @m4-github
+/src/soccer_tracking/analytics/     @m5-github
+/docs/                              @m6-github
