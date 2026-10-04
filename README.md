@@ -13,6 +13,7 @@ src/soccer_tracking/
   types.py          dataclass Detection, Track (interface chung)
   io.py             đọc/ghi detections (.parquet/.pkl), tracks.csv, MOT txt
   step1_detect.py   Step 1 - detection
+  homography/       P2: pitch template, calibration, H theo frame, pixel->mét, đánh giá
   tracking/         BaseTracker + các tracker
 tests/              pytest
 ```
@@ -53,5 +54,9 @@ Output trong `outputs/clip01/step1/`: `detections_v2.parquet`, `detections_v2.me
 from soccer_tracking.io import load_detections
 dets_by_frame, meta = load_detections("outputs/clip01/step1/detections_v2.parquet")
 ```
+
+## Chạy P2 Homography
+
+Xem [docs/homography.md](docs/homography.md) mục 5 (calibrate → dynamic → project → evaluate).
 
 Schema chi tiết: [docs/schema.md](docs/schema.md). Quy tắc branch/PR: [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -12,6 +12,6 @@ jobs:
         with:
           python-version: "3.11"
       # Bộ nhẹ: test không cần torch/ultralytics/GPU
-      - run: pip install numpy pandas pyarrow pyyaml tqdm opencv-python-headless pytest ruff
+      - run: pip install numpy pandas pyarrow pyyaml tqdm scipy matplotlib opencv-python-headless pytest ruff
       - run: ruff check src tests
       - run: pytest -q

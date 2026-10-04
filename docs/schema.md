@@ -102,10 +102,24 @@ tracks = run_tracker(MyTracker(fps=meta["video_info"]["fps"]), dets_by_frame, H_
 
 Mọi tracker (ByteTrack baseline, Pitch-plane KF, OC-SORT, CNN/GNN) đều theo interface này, nên M4/M5 không phải sửa code khi đổi thuật toán.
 
-## 4. File khác (sẽ chốt khi tới task tương ứng)
+## 4. Homography (P2, chi tiết: docs/homography.md)
+
+Thư mục `outputs/<clip>/homography/`:
+
+| File | Nội dung |
+|---|---|
+| `H_shots.json` | Danh sách shot `{shot_id, start, end, anchors[]}`; mỗi anchor `{frame, H, points[{name,u,v,X,Y,inlier}], rmse_m, rmse_px, refined, line_residual_px}` |
+| `H_per_frame.npy` | `float64 (N, 3, 3)`, `H[t]`: pixel frame t → mét; **NaN** = không có H (shot chưa calibrate / mất bám) |
+| `H_per_frame.json` | `frames[t] = {frame, shot_id, status, n_inliers, keyframe, line_median_px, drift}`; status ∈ `anchor, tracked, reanchored, held, lost, no_anchor` |
+| `detections_pitch.parquet` | detections_v2 + `u, v` (foot point px), `X_m, Y_m` (float32, NaN nếu không có H), `in_pitch` (bool, margin `projection.pitch_margin_m`) |
+| `landmarks_gt.json` | `[{frame, name, u, v, annotator}]` — nhãn đánh giá H (Task 2.6) |
+| `eval/` | `reprojection_errors.csv`, `summary.json`, `error_over_time.png` |
+
+Dùng trong tracker: `H = np.load(".../H_per_frame.npy")` rồi `tracker.update(frame_id, dets, H=H[frame_id] if np.isfinite(H[frame_id]).all() else None)`.
+
+## 5. File khác (sẽ chốt khi tới task tương ứng)
 
 | File | Owner | Ghi chú |
 |---|---|---|
-| `H_shots.json`, `H_per_frame.npy` (shape `(N, 3, 3)`) | C2 | Task 2.3, 2.4 |
 | `trajectories.csv`: `track_id, team_id, frame_id, t_sec, X_m, Y_m` | M5 | Task 5.1 |
 | `gt.txt` (MOT 1.1, 1-based) | M4 | Task 7.2 |
