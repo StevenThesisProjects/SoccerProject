@@ -127,7 +127,7 @@ def main(argv=None):
     if a.render:
         import json
         info_p = Hp.with_suffix(".json")
-        info = json.loads(info_p.read_text())["frames"] if info_p.exists() else None
+        info = json.loads(info_p.read_text(encoding="utf-8"))["frames"] if info_p.exists() else None
         vp = render_check_video(a.video, df, H, pitch, out_dir / "homography_check.mp4", info)
         print(f"🎬 {vp}")
 

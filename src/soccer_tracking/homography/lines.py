@@ -106,6 +106,17 @@ def line_residual(H_img2m: np.ndarray, linemap: LineMap, pitch: PitchTemplate | 
             "inlier_ratio": float((d < 3.0).mean()), "n_visible": int(vis.sum())}
 
 
+def _solve(resid, p0: np.ndarray, f_scale: float, max_nfev: int) -> np.ndarray:
+    """Huber least squares: scipy nếu có, không thì Levenberg–Marquardt numpy (homography/bundle.py)."""
+    try:
+        from scipy.optimize import least_squares
+    except ImportError:
+        from .bundle import levenberg_marquardt
+        return levenberg_marquardt(resid, p0, huber_c=f_scale, max_iter=max(10, max_nfev // 8))[0]
+    return least_squares(resid, p0, loss="huber", f_scale=f_scale, max_nfev=max_nfev, x_scale="jac",
+                         diff_step=1e-4).x
+
+
 def refine_with_lines(H_img2m: np.ndarray, linemap: LineMap, pitch: PitchTemplate | None = None,
                       step: float = 0.5, schedule=(30.0, 12.0, 6.0), max_nfev: int = 200) -> tuple[np.ndarray, dict]:
     """Tinh chỉnh H để vạch template khớp mask vạch trắng (least squares, loss Huber, coarse-to-fine).
@@ -113,8 +124,6 @@ def refine_with_lines(H_img2m: np.ndarray, linemap: LineMap, pitch: PitchTemplat
     Tham số hoá: H_m2img = H0_m2img · N⁻¹ · (I + Δ) · N, N = chuẩn hoá toạ độ sân (tâm sân, chia 50 m)
     -> 8 tham số cùng bậc độ lớn, ổn định số học.
     """
-    from scipy.optimize import least_squares
-
     pitch = pitch or PitchTemplate()
     xy = pitch.sample_points(step)
     s = linemap.scale
@@ -143,9 +152,7 @@ def refine_with_lines(H_img2m: np.ndarray, linemap: LineMap, pitch: PitchTemplat
             r[~ok] = dm
             return r
 
-        sol = least_squares(resid, p, loss="huber", f_scale=max(1.0, 2.0 * s), max_nfev=max_nfev,
-                            x_scale="jac", diff_step=1e-4)
-        p = sol.x
+        p = _solve(resid, p, f_scale=max(1.0, 2.0 * s), max_nfev=max_nfev)
     H_new_m2img = np.diag([1 / s, 1 / s, 1.0]) @ H_of(p)
     H_new = normalize_h(np.linalg.inv(H_new_m2img))
     after = line_residual(H_new, linemap, pitch, step)

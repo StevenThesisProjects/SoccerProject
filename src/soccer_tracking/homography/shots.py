@@ -45,7 +45,7 @@ def new_shots(video: str, frame_size, n_frames: int, fps: float, cuts: list[int]
 
 
 def load_shots(path) -> dict:
-    d = json.loads(Path(path).read_text())
+    d = json.loads(Path(path).read_text(encoding="utf-8"))
     for sh in d["shots"]:
         for a in sh["anchors"]:
             a["H"] = np.asarray(a["H"], float)
@@ -61,7 +61,7 @@ def save_shots(d: dict, path) -> Path:
         raise TypeError(type(o))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(d, indent=2, ensure_ascii=False, default=enc))
+    path.write_text(json.dumps(d, indent=2, ensure_ascii=False, default=enc), encoding="utf-8")
     return path
 
 

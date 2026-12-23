@@ -52,6 +52,20 @@ def build_mask(shape_hw: tuple[int, int], boxes=None, overlay_rects=None, pad: i
     return m
 
 
+def ground_mask(frame: np.ndarray, scale: float = 0.5, close_px: int = 25) -> np.ndarray:
+    """Mask uint8 (255 = mặt cỏ, gồm cả vạch trắng nằm trong cỏ) ở độ phân giải đã thu nhỏ.
+
+    Dùng để chỉ lấy feature trên MẶT SÂN: khán đài/biển quảng cáo có độ sâu khác, camera không quay thuần
+    nên homography ước lượng từ chúng làm sai lệch phối cảnh của mặt sân (SNGS-117: sai tới hàng chục mét)."""
+    img = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale != 1 else frame
+    h, s_, v = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2HSV))
+    grass = ((h >= 30) & (h <= 90) & (s_ >= 40) & (v >= 40)).astype(np.uint8) * 255
+    k = max(3, int(close_px * scale) | 1)
+    grass = cv2.morphologyEx(grass, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
+    grass = cv2.morphologyEx(grass, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    return grass
+
+
 class CameraMotion:
     """method: 'orb' (mặc định), 'sift', 'lk' (optical flow Lucas-Kanade), 'ecc'."""
 

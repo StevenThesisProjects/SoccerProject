@@ -28,7 +28,7 @@ from tqdm import tqdm
 
 from .common import default_dir, load_config
 from .geometry import normalize_h
-from .gmc import CameraMotion, build_mask
+from .gmc import CameraMotion, build_mask, ground_mask
 from .lines import LineMap, line_residual, refine_with_lines
 from .pitch import PitchTemplate
 from .shots import load_shots
@@ -141,6 +141,8 @@ def run(video: Path, shots_path: Path, cfg: dict, detections: Path | None = None
                 break
             grays[t] = cm.prepare(f)
             masks[t] = build_mask(f.shape[:2], boxes.get(t), overlay, gcfg.get("box_pad_px", 8), cm.scale)
+            if gcfg.get("ground_only", False):
+                masks[t] = cv2.bitwise_and(masks[t], ground_mask(f, cm.scale))
             if dcfg.get("enabled", True) and ((t - s) % check_every == 0) and shot["anchors"]:
                 lines[t] = _CompactLines(LineMap.from_frame(f, dcfg.get("line_scale", 0.5), boxes.get(t)))
         if not shot["anchors"]:
@@ -167,7 +169,7 @@ def save(H: np.ndarray, info: list[dict], out_dir: Path, meta: dict) -> tuple[Pa
             return int(v)
         return v
     frames = [{k: clean(v) for k, v in r.items()} for r in info]
-    p_json.write_text(json.dumps({**meta, "frames": frames}, indent=1, ensure_ascii=False))
+    p_json.write_text(json.dumps({**meta, "frames": frames}, indent=1, ensure_ascii=False), encoding="utf-8")
     return p_npy, p_json
 
 
@@ -183,6 +185,25 @@ def summarize(info: list[dict]) -> dict:
             "n_drift_flags": sum(bool(r.get("drift")) for r in info)}
 
 
+def _write_gate(H: np.ndarray, video: Path, detections: Path | None, cfg: dict, out_dir: Path) -> dict:
+    """Cổng chất lượng H (Task 2.7): hình học + độ khớp vạch -> `H_gate.npz`; trả thống kê."""
+    from .quality import gate_from_cfg, gate_sequence, measure_lines, save_gate
+    gc = gate_from_cfg(cfg)
+    cap = cv2.VideoCapture(str(video))
+    size = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+    boxes = _load_boxes(detections)
+
+    def get_frame(t: int):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, t)
+        ok, f = cap.read()
+        return f if ok else None
+    line_m = measure_lines(H, get_frame, gc, boxes)
+    cap.release()
+    gate = gate_sequence(H, size, line_m, gc)
+    save_gate(out_dir / "H_gate.npz", gate)
+    return gate.summary()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Task 2.4 - Homography động theo frame")
     ap.add_argument("--video", required=True, type=Path)
@@ -193,6 +214,7 @@ def main(argv=None):
     ap.add_argument("--config", type=Path, default=None)
     ap.add_argument("--method", choices=["orb", "sift", "lk", "ecc"], default=None)
     ap.add_argument("--no-drift", action="store_true", help="Tắt kiểm tra/tái neo theo vạch trắng")
+    ap.add_argument("--no-gate", action="store_true", help="Không tính cổng chất lượng H (H_gate.npz)")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.config)
@@ -211,6 +233,8 @@ def main(argv=None):
             "convention": "H[t]: image pixel -> pitch metres; NaN = unknown",
             "status_codes": STATUS_CODES, "config": {k: cfg.get(k) for k in ("gmc", "drift")},
             "summary": summ, "elapsed_sec": round(time.time() - t0, 1)}
+    if not a.no_gate and cfg.get("quality", {}).get("enabled", True):
+        meta["gate"] = _write_gate(H, video=a.video, detections=det, cfg=cfg, out_dir=out_dir)
     p_npy, p_json = save(H, info, out_dir, meta)
     print(f"✅ {p_npy}\n✅ {p_json}")
     print(f"   {summ}")
