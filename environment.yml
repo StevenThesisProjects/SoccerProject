@@ -23,6 +23,7 @@ dependencies:
       - opencv-python>=4.8
       - lap>=0.5.12
       - torch_geometric>=2.5
-      - git+https://github.com/JonathonLuiten/TrackEval.git
+      - git+https://github.com/SoccerNet/sn-trackeval.git   # TrackEval + GS-HOTA
+      - SoccerNet
       - ruff>=0.5
       - -e .

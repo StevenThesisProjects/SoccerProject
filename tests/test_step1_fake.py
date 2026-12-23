@@ -20,7 +20,8 @@ class FakeModel:
         )
         keep = boxes.conf >= conf
         boxes = SimpleNamespace(xyxy=boxes.xyxy[keep], conf=boxes.conf[keep], cls=boxes.cls[keep])
-        return [SimpleNamespace(boxes=_Boxes(boxes))]
+        n = len(source) if isinstance(source, list) else 1     # batch: 1 kết quả cho mỗi frame
+        return [SimpleNamespace(boxes=_Boxes(boxes)) for _ in range(n)]
 
 
 class _Boxes:
@@ -59,8 +60,21 @@ def test_run_detection_fake(tmp_path):
 
 def test_cli_override(tmp_path):
     cfgfile = tmp_path / "c.yaml"
-    cfgfile.write_text("conf: 0.25\nimgsz: 640\n")
+    cfgfile.write_text("conf: 0.25\nimgsz: 640\n", encoding="utf-8")
     args = build_parser().parse_args(
         ["--config", str(cfgfile), "--model", "m", "--video", "v", "--conf", "0.15", "--no-video"])
     cfg = resolve_config(args)
     assert cfg["conf"] == 0.15 and cfg["imgsz"] == 640 and cfg["save_video"] is False
+
+
+def test_run_detection_batch_matches_single(tmp_path):
+    video = tmp_path / "clip.mp4"
+    info = _make_video(video, n=7)
+    cfg = resolve_config(build_parser().parse_args(["--model", "x.pt", "--video", str(video)]))
+    cfg.update(device="cpu", half=False)
+    single = run_detection(FakeModel(), video, None, {**cfg, "batch": 1}, info)
+    timing: dict = {}
+    batched = run_detection(FakeModel(), video, None, {**cfg, "batch": 3}, info, timing)     # 7 frame = 3 + 3 + 1
+    assert list(single) == list(batched) == list(range(7))
+    assert all([d.bbox for d in single[f]] == [d.bbox for d in batched[f]] for f in single)
+    assert timing["frames"] == 7 and timing["batch"] == 3 and timing["predict_s"] >= 0

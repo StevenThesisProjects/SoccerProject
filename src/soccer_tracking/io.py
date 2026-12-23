@@ -83,7 +83,7 @@ def save_detections(
     meta.setdefault("n_frames", len(dets_by_frame))
     meta["n_detections"] = int(len(df))
     meta["columns"] = DETECTION_COLUMNS
-    meta_path_for(path).write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str))
+    meta_path_for(path).write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     return path
 
 
@@ -98,7 +98,7 @@ def load_detections(path: PathLike, as_dataframe: bool = False):
         raise ValueError(f"Định dạng không hỗ trợ: {path.suffix}")
 
     mp = meta_path_for(path)
-    meta = json.loads(mp.read_text()) if mp.exists() else {}
+    meta = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     ver = meta.get("schema_version")
     if ver and ver.split(".")[0] != SCHEMA_VERSION.split(".")[0]:
         raise ValueError(f"Schema {ver} không tương thích với code (schema {SCHEMA_VERSION}).")
@@ -187,5 +187,5 @@ def save_tracks_json(df: pd.DataFrame, path: PathLike, meta: dict | None = None,
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"meta": {"schema_version": SCHEMA_VERSION, "fps": fps, **(meta or {})},
-                                "tracks": tracks}, ensure_ascii=False, default=str))
+                                "tracks": tracks}, ensure_ascii=False, default=str), encoding="utf-8")
     return path

@@ -9,7 +9,7 @@ Thay đổi so với v1:
 
 Chạy:
     python -m soccer_tracking.step1_detect --config configs/step1.yaml \
-        --model data/models/best.pt --video data/videos/clip01.mp4
+        --model data/models/gsr_yolo11m_1280.pt --video data/videos/clip01.mp4
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ DEFAULTS: dict = {
     "classes": None,       # None = tất cả class
     "max_frames": None,
     "sample_frame": 50,
+    "batch": 1,            # >1: gom N frame/lần predict (nhanh hơn trên GPU, tốn VRAM)
     "save_video": True,
     "vis_conf": 0.5,       # chỉ để vẽ: box >= vis_conf màu cam, dưới đó màu xám
     "format": "parquet",   # parquet | pkl
@@ -106,10 +107,15 @@ def run_detection(
     out_video_path: Path | None,
     cfg: dict,
     video_info: dict,
+    timing: dict | None = None,
 ) -> dict[int, list[Detection]]:
+    """Chạy detector trên video. `cfg["batch"]` > 1 gom nhiều frame cho một lần predict (nhanh hơn trên GPU).
+
+    `timing` (dict, tuỳ chọn) được điền: predict_s (thời gian model), other_s (đọc/giải mã + hậu xử lý + ghi video)."""
     width, height, fps = video_info["width"], video_info["height"], video_info["fps"]
     max_frames = cfg.get("max_frames")
     total = min(max_frames or video_info["total_frames"], video_info["total_frames"] or 10**9)
+    batch = max(1, int(cfg.get("batch") or 1))
 
     cap = cv2.VideoCapture(str(video_path))
     writer = None
@@ -119,25 +125,11 @@ def run_detection(
         )
 
     all_detections: dict[int, list[Detection]] = {}
-    frame_id = 0
     pbar = tqdm(total=total, desc="Detecting", unit="frame")
+    t_pred = 0.0
+    t_start = time.time()
 
-    while True:
-        ret, frame = cap.read()
-        if not ret or (max_frames and frame_id >= max_frames):
-            break
-
-        results = model.predict(
-            source=frame,
-            conf=cfg["conf"],
-            iou=cfg["iou"],
-            imgsz=cfg["imgsz"],
-            half=cfg["half"],
-            device=cfg["device"],
-            classes=cfg["classes"],
-            verbose=False,
-        )[0]
-
+    def handle(frame_id: int, frame: np.ndarray, results) -> None:
         frame_dets: list[Detection] = []
         boxes = results.boxes
         if boxes is not None and len(boxes):
@@ -166,14 +158,48 @@ def run_detection(
                 (12, 36), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2, cv2.LINE_AA,
             )
             writer.write(vis)
-
-        frame_id += 1
         pbar.update(1)
+
+    def flush(buf: list) -> None:
+        nonlocal t_pred
+        if not buf:
+            return
+        t0 = time.time()
+        res = model.predict(
+            source=buf[0][1] if len(buf) == 1 else [f for _, f in buf],
+            conf=cfg["conf"],
+            iou=cfg["iou"],
+            imgsz=cfg["imgsz"],
+            half=cfg["half"],
+            device=cfg["device"],
+            classes=cfg["classes"],
+            verbose=False,
+        )
+        t_pred += time.time() - t0
+        for (fid, fr), r in zip(buf, res, strict=True):
+            handle(fid, fr, r)
+        buf.clear()
+
+    frame_id = 0
+    buf: list = []
+    while True:
+        ret, frame = cap.read()
+        if not ret or (max_frames and frame_id >= max_frames):
+            break
+        buf.append((frame_id, frame))
+        if len(buf) >= batch:
+            flush(buf)
+        frame_id += 1
+    flush(buf)
 
     pbar.close()
     cap.release()
     if writer is not None:
         writer.release()
+    if timing is not None:
+        total_s = time.time() - t_start
+        timing.update(predict_s=round(t_pred, 3), other_s=round(total_s - t_pred, 3), total_s=round(total_s, 3),
+                      frames=len(all_detections), batch=batch)
     return all_detections
 
 
@@ -214,6 +240,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", default=None, choices=["auto", "cuda", "cpu"])
     p.add_argument("--classes", nargs="*", type=int, default=None,
                    help="class_id cần giữ (index theo model.names). Bỏ trống = tất cả.")
+    p.add_argument("--batch", type=int, default=None, help="Số frame mỗi lần predict (mặc định 1)")
     p.add_argument("--max-frames", type=int, default=None, help="Giới hạn số frame để test nhanh")
     p.add_argument("--sample-frame", type=int, default=None, help="Frame id để xuất ảnh preview")
     p.add_argument("--no-video", dest="save_video", action="store_false", default=None,
@@ -227,7 +254,7 @@ def resolve_config(args: argparse.Namespace) -> dict:
     """DEFAULTS < YAML < CLI."""
     cfg = dict(DEFAULTS)
     if args.config is not None:
-        cfg.update(yaml.safe_load(args.config.read_text()) or {})
+        cfg.update(yaml.safe_load(args.config.read_text(encoding="utf-8")) or {})
     for k, v in vars(args).items():
         if k in ("config", "model", "video"):
             continue
@@ -282,7 +309,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"✅ Config: {cfg}")
 
     t0 = time.time()
-    all_detections = run_detection(model, args.video, out_video, cfg, video_info)
+    timing: dict = {}
+    all_detections = run_detection(model, args.video, out_video, cfg, video_info, timing)
     elapsed = time.time() - t0
 
     total_dets = sum(len(v) for v in all_detections.values())
@@ -303,6 +331,7 @@ def main(argv: list[str] | None = None) -> None:
         "bbox_format": "xyxy_pixel_float",
         "conf_histogram": hist,
         "elapsed_sec": round(elapsed, 2),
+        "timing": timing,
     }
     save_detections(all_detections, out_det, meta)
 
