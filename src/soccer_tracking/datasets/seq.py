@@ -7,6 +7,7 @@
   H_per_frame.npy           (N, 3, 3) image -> pitch                                              [tuỳ chọn]
   appearance.npy            (N_det, D) theo đúng thứ tự dòng của detections_v2                     [tuỳ chọn]
   det_team.npy              (N_det,) đội của detection (từ team classifier, hoặc thật trong mô phỏng) [tuỳ chọn]
+  reid.npy                  (N_det, D) đặc trưng ReID chuẩn hoá L2 (reid/extract.py)                [tuỳ chọn]
 
 Clip của nhóm: tạo bằng `make_seq_from_clip` từ outputs/<clip>/... + data/gt/<clip>/gt.txt (M4).
 """
@@ -33,6 +34,7 @@ class Seq:
     H: np.ndarray | None
     app_by_frame: dict[int, np.ndarray] | None
     team_by_frame: dict[int, list[int]] | None
+    reid_by_frame: dict[int, np.ndarray] | None = None
 
     @property
     def n_frames(self) -> int:
@@ -85,13 +87,13 @@ def write_seq(seq_dir, name: str, dets_by_frame, info: dict, gt: pd.DataFrame | 
         np.save(d / "H_per_frame.npy", np.asarray(H, float))
     if gt is not None:
         write_mot_gt(gt, d / "gt.txt")
-    (d / "seqinfo.json").write_text(json.dumps({"name": name, **info}, indent=2, ensure_ascii=False))
+    (d / "seqinfo.json").write_text(json.dumps({"name": name, **info}, indent=2, ensure_ascii=False), encoding="utf-8")
     return d
 
 
 def load_seq(seq_dir) -> Seq:
     d = Path(seq_dir)
-    info = json.loads((d / "seqinfo.json").read_text())
+    info = json.loads((d / "seqinfo.json").read_text(encoding="utf-8"))
     dets, meta = load_detections(d / "detections_v2.parquet")
     n = int(info.get("n_frames", meta.get("n_frames", len(dets))))
     for f in range(n):
@@ -99,10 +101,8 @@ def load_seq(seq_dir) -> Seq:
     order = _rows_order(dets)
     app = team = None
     if (d / "appearance.npy").exists():
-        A = np.load(d / "appearance.npy")
-        app = {f: np.zeros((len(v), A.shape[1]), np.float32) for f, v in dets.items()}
-        for row, (f, i) in enumerate(order):
-            app[f][i] = A[row]
+        app = _per_frame(np.load(d / "appearance.npy"), dets, order)
+    reid = _per_frame(np.load(d / "reid.npy"), dets, order) if (d / "reid.npy").exists() else None
     if (d / "det_team.npy").exists():
         T = np.load(d / "det_team.npy")
         team = {f: [-1] * len(v) for f, v in dets.items()}
@@ -110,7 +110,15 @@ def load_seq(seq_dir) -> Seq:
             team[f][i] = int(T[row])
     H = np.load(d / "H_per_frame.npy") if (d / "H_per_frame.npy").exists() else None
     gt = read_mot_gt(d / "gt.txt") if (d / "gt.txt").exists() else None
-    return Seq(info.get("name", d.name), info, dets, gt, H, app, team)
+    return Seq(info.get("name", d.name), info, dets, gt, H, app, team, reid)
+
+
+def _per_frame(A: np.ndarray, dets, order) -> dict[int, np.ndarray]:
+    """Mảng (N_det, D) theo thứ tự dòng detections_v2 -> {frame: (n_det_frame, D)} float32."""
+    out = {f: np.zeros((len(v), A.shape[1]), np.float32) for f, v in dets.items()}
+    for row, (f, i) in enumerate(order):
+        out[f][i] = A[row]
+    return out
 
 
 def sim_to_seq(sim, seq_dir, name: str, split: str = "train") -> Path:

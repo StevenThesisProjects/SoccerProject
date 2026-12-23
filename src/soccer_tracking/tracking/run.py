@@ -138,16 +138,32 @@ def render(video: Path, df: pd.DataFrame, out: Path, title: str = "") -> Path:
 
 
 # ───────────────────────── main ─────────────────────────
-def load_clip_inputs(video: Path, h_mode: str, app_path: Path | None):
+def apply_h_gate(H, gate_path: Path):
+    """Đặt H = NaN ở frame bị cổng chất lượng loại (xem homography/quality.py). Không có file -> giữ nguyên."""
+    if H is None:
+        return H
+    if not Path(gate_path).exists():
+        print(f"⚠️  --h-gate nhưng chưa có {gate_path} -> dùng H nguyên")
+        return H
+    from ..homography.quality import apply_gate, load_gate
+    g = load_gate(gate_path)
+    n = min(len(g.valid), len(H))
+    g.valid = g.valid[:n]
+    return apply_gate(H[:n], g)
+
+
+def load_clip_inputs(video: Path, h_mode: str, app_path: Path | None, root: Path | None = None, h_gate: bool = False):
     from ..appearance import unflatten
     from ..io import load_detections
-    base = Path("outputs") / video.stem
+    base = Path(root or "outputs") / video.stem
     dets, meta = load_detections(base / "step1" / "detections_v2.parquet")
     n = int(meta.get("n_frames", len(dets)))
     fps = float(meta.get("video_info", {}).get("fps", 25.0))
     H = None
     if h_mode == "dynamic":
         H = np.load(base / "homography" / "H_per_frame.npy")
+        if h_gate:
+            H = apply_h_gate(H, base / "homography" / "H_gate.npz")
     elif h_mode == "fixed":
         H = fixed_H(base / "homography" / "H_shots.json", n)
     app = None
@@ -171,19 +187,38 @@ def load_clip_inputs(video: Path, h_mode: str, app_path: Path | None):
                 size=tuple(meta.get("video_info", {}).get(k, 0) for k in ("width", "height")))
 
 
-def load_seq_inputs(seq_dir: Path, h_mode: str):
+def load_seq_inputs(seq_dir: Path, h_mode: str, h_gate: bool = False):
     from ..datasets.seq import load_seq
     s = load_seq(seq_dir)
     H = s.H if h_mode != "none" else None
+    if h_gate and H is not None and h_mode == "dynamic":
+        H = apply_h_gate(H, Path(seq_dir) / "H_gate.npz")
     if h_mode == "fixed" and s.H is not None:
         H = np.repeat(s.H[:1], s.n_frames, axis=0)
     return dict(dets=s.dets_by_frame, n=s.n_frames, fps=s.fps, H=H, app=s.app_by_frame, team=s.team_by_frame,
-                gt=s.gt, out=Path(seq_dir) / "tracks", size=(s.info.get("width", 1920), s.info.get("height", 1080)))
+                gt=s.gt, out=Path(seq_dir) / "tracks", size=(s.info.get("width", 1920), s.info.get("height", 1080)),
+                reid=s.reid_by_frame)
+
+
+def with_reid(app_by_frame, reid_by_frame, dets_by_frame, hist_dim: int = 48):
+    """Ghép [histogram màu | ReID] cho GNN tracker. Thiếu histogram -> histogram đều."""
+    if reid_by_frame is None:
+        return app_by_frame
+    out = {}
+    for f, lst in dets_by_frame.items():
+        n = len(lst)
+        h = app_by_frame[f] if app_by_frame is not None and f in app_by_frame else np.full((n, hist_dim), 1 / hist_dim)
+        r = reid_by_frame.get(f, np.zeros((n, 0)))
+        out[f] = np.concatenate([np.asarray(h, np.float32).reshape(n, -1), np.asarray(r, np.float32).reshape(n, -1)], 1)
+    return out
 
 
 def run_one(inp: dict, name: str, spec: dict, common: dict, team_source: str, team_noise: float = 0.0,
             use_app: bool = True) -> tuple[pd.DataFrame, dict]:
-    dets, app, team = filter_classes(inp["dets"], inp["app"], inp["team"], common.get("classes"))
+    app_in = inp["app"]
+    if spec.get("type") == "gnn" and inp.get("reid") is not None:
+        app_in = with_reid(app_in, inp["reid"], inp["dets"])
+    dets, app, team = filter_classes(inp["dets"], app_in, inp["team"], common.get("classes"))
     teams = make_teams(dets, team_source, team, team_noise)
     tracker = build_tracker(spec, inp["fps"])
     t0 = time.time()
@@ -207,21 +242,27 @@ def main(argv=None):
     ap.add_argument("--config", type=Path, default=None)
     ap.add_argument("--H-mode", dest="h_mode", choices=["dynamic", "fixed", "none"], default="dynamic")
     ap.add_argument("--team-source", default=None, choices=["class", "mock", "file", "none"])
+    ap.add_argument("--h-gate", action="store_true",
+                    help="bỏ H ở frame không đạt cổng chất lượng (H_gate.npz) -> tracker lùi về IoU pixel")
     ap.add_argument("--appearance", type=Path, default=None)
     ap.add_argument("--render", action="store_true")
     ap.add_argument("--outdir", type=Path, default=None)
+    ap.add_argument("--out-root", type=Path, default=None, help="thư mục gốc chứa <clip>/ (mặc định outputs)")
     a = ap.parse_args(argv)
 
     cfg = load_tracker_config(a.config)
     common = cfg.get("common", {})
     names = a.tracker or [cfg.get("default", "D_pitch_team_oc")]
-    inp = load_clip_inputs(a.video, a.h_mode, a.appearance) if a.video else load_seq_inputs(a.seq, a.h_mode)
+    inp = (load_clip_inputs(a.video, a.h_mode, a.appearance, a.out_root, a.h_gate) if a.video
+           else load_seq_inputs(a.seq, a.h_mode, a.h_gate))
     team_source = a.team_source or common.get("team_source", "class")
     if team_source == "file" and inp["team"] is None:
         print("⚠️  Chưa có det_team.npy -> dùng team_source=class")
         team_source = "class"
     out_root = a.outdir or inp["out"]
-    summary = {}
+    summ_path = out_root / "summary.json"
+    # gộp với kết quả các lần chạy trước (mỗi lần chỉ chạy vài tracker) thay vì ghi đè
+    summary = json.loads(summ_path.read_text(encoding="utf-8")) if summ_path.exists() else {}
     for name in names:
         spec = resolve(cfg, name)
         df, info = run_one(inp, name, spec, common, team_source)
@@ -231,7 +272,7 @@ def main(argv=None):
         tracks_to_mot(od / "tracks.csv", od / "tracks_mot.txt")
         save_tracks_json(df, od / "tracks.json", {"tracker": name}, inp["fps"])
         info.update(h_mode=a.h_mode, n_frames=inp["n"])
-        (od / "meta.json").write_text(json.dumps(info, indent=2, ensure_ascii=False, default=str))
+        (od / "meta.json").write_text(json.dumps(info, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
         if spec.get("type") == "bytetrack" and a.video:
             shutil.copy(od / "tracks.csv", out_root.parent / "tracks_baseline.csv")
             shutil.copy(od / "tracks_mot.txt", out_root.parent / "tracks_baseline_mot.txt")
@@ -243,7 +284,8 @@ def main(argv=None):
         summary[name] = info
         if a.render and a.video:
             render(a.video, df, od / "tracks.mp4", name)
-    (out_root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str))
+    out_root.mkdir(parents=True, exist_ok=True)
+    summ_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
 
 
 if __name__ == "__main__":
