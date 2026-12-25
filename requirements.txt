@@ -2,7 +2,7 @@
 torch>=2.1
 torchvision>=0.16
 ultralytics>=8.3
-opencv-python>=4.8
+opencv-python==5.0.0.93  # bản 5.1 làm test_calibration_and_refine lỗi
 numpy>=1.24,<3
 pandas>=2.0
 pyarrow>=14
