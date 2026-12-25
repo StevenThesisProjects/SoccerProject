@@ -43,13 +43,13 @@ pytest -q                  # kiểm tra cài đặt (không cần GPU / model)
 ## Chạy Step 1
 
 ```bash
-# đặt gsr_yolo11m_1280.pt vào data/models/ (lấy từ Google Drive nhóm, xem data/README.md), video vào data/videos/
+# đặt best.pt vào data/models/, video vào data/videos/
 python -m soccer_tracking.step1_detect --config configs/step1.yaml \
-    --model data/models/gsr_yolo11m_1280.pt --video data/videos/clip01.mp4
+    --model data/models/best.pt --video data/videos/clip01.mp4
 
 # test nhanh 300 frame, không xuất video
 python -m soccer_tracking.step1_detect --config configs/step1.yaml \
-    --model data/models/gsr_yolo11m_1280.pt --video data/videos/clip01.mp4 --max-frames 300 --no-video
+    --model data/models/best.pt --video data/videos/clip01.mp4 --max-frames 300 --no-video
 ```
 
 Output trong `outputs/clip01/step1/`: `detections_v2.parquet`, `detections_v2.meta.json`, `step1_output.mp4`, `step1_sample_frame.jpg`.
