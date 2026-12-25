@@ -95,7 +95,7 @@ def plot(df: pd.DataFrame, frames_info: list[dict] | None, out: Path, fps: float
 def cmd_annotate(a, cfg):
     from .clicker import Clicker
     out = a.gt or default_dir(a.video) / "landmarks_gt.json"
-    gt = json.loads(out.read_text()) if out.exists() else []
+    gt = json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
     _, n, _ = video_meta(a.video)
     frames = a.frames or [int(x) for x in np.linspace(0, n - 1, a.n_frames).round()]
     p = cfg.get("pitch", {})
@@ -110,7 +110,8 @@ def cmd_annotate(a, cfg):
         gt = [g for g in gt if g["frame"] != t] + [
             {"frame": t, "name": q["name"], "u": q["u"], "v": q["v"], "annotator": a.annotator} for q in pts]
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(sorted(gt, key=lambda g: (g["frame"], g["name"])), indent=1, ensure_ascii=False))
+        rows = sorted(gt, key=lambda g: (g["frame"], g["name"]))
+        out.write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
         print(f"   frame {t}: {len(pts)} điểm (tổng {len(gt)})")
     print(f"✅ {out}")
 
@@ -119,13 +120,13 @@ def cmd_run(a, cfg):
     d = default_dir(a.video)
     gt_p = a.gt or d / "landmarks_gt.json"
     H_p = a.H or d / "H_per_frame.npy"
-    gt = json.loads(gt_p.read_text())
+    gt = json.loads(gt_p.read_text(encoding="utf-8"))
     H = np.load(H_p)
     p = cfg.get("pitch", {})
     pitch = PitchTemplate(p.get("length", 105.0), p.get("width", 68.0))
     df = evaluate(gt, H, pitch)
     info_p = H_p.with_suffix(".json")
-    frames_info = json.loads(info_p.read_text())["frames"] if info_p.exists() else None
+    frames_info = json.loads(info_p.read_text(encoding="utf-8"))["frames"] if info_p.exists() else None
     _, _, fps = video_meta(a.video)
     out_dir = a.outdir or d / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -133,7 +134,7 @@ def cmd_run(a, cfg):
     s = summary(df)
     if len(df) < 20:
         s["warning"] = f"Mới có {len(df)} điểm (< 20 theo kế hoạch)"
-    (out_dir / "summary.json").write_text(json.dumps(s, indent=2, ensure_ascii=False))
+    (out_dir / "summary.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
     plot(df, frames_info, out_dir / "error_over_time.png", fps, f"{a.video.name} - sai số H")
     print(json.dumps(s, indent=2, ensure_ascii=False))
     print(f"✅ {out_dir}/reprojection_errors.csv, summary.json, error_over_time.png")

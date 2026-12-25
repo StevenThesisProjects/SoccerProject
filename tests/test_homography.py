@@ -122,7 +122,7 @@ def test_dynamic_project_eval(synth, tmp_path):
     assert np.all(np.isfinite(err)) and err.max() < 0.6, err.round(2)
     assert info[0]["status"] == "anchor" and {r["status"] for r in info[1:]} <= {"tracked", "reanchored", "held"}
     p_npy, p_json = dynamic.save(H, info, tmp_path, {"x": 1})
-    assert json.loads(p_json.read_text())["frames"][5]["frame"] == 5
+    assert json.loads(p_json.read_text(encoding="utf-8"))["frames"][5]["frame"] == 5
 
     # Task 2.5: foot point -> mét, đúng vị trí cầu thủ thật (sai số < 1 m)
     from soccer_tracking.io import load_detections

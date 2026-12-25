@@ -130,7 +130,7 @@ def cmd_click(a, cfg):
 
     existing = next((x for sh in shots["shots"] for x in sh["anchors"] if x["frame"] == a.frame), None)
     if a.points:
-        points = json.loads(Path(a.points).read_text())
+        points = json.loads(Path(a.points).read_text(encoding="utf-8"))
     else:
         from .clicker import Clicker
         points = Clicker(frame, pitch, title=f"{Path(a.video).name}  frame {a.frame}",

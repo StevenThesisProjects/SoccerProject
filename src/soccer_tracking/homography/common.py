@@ -13,7 +13,7 @@ DEFAULT_CONFIG = Path("configs/homography.yaml")
 
 def load_config(path: Path | None = None) -> dict:
     p = Path(path) if path else DEFAULT_CONFIG
-    return yaml.safe_load(p.read_text()) if p.exists() else {}
+    return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
 def default_dir(video: Path | str) -> Path:
