@@ -71,6 +71,10 @@ Chi tiết, kết quả và lệnh train GNN / tune / benchmark: [docs/tracking.
 
 ## Chạy P2 Homography
 
-Xem [docs/homography.md](docs/homography.md) mục 5 (calibrate → dynamic → project → evaluate).
+```bash
+python -m soccer_tracking.homography.auto --video data/videos/test_video.mp4      # NBJW + GMC -> H_per_frame.npy
+```
+
+Cài NBJW (commit, giấy phép, trọng số): [docs/reference/homography.md](docs/reference/homography.md) mục 5.1. Cách click tay (calibrate → dynamic → project → evaluate): mục 5.
 
 Schema chi tiết: [docs/schema.md](docs/schema.md). Quy tắc branch/PR: [CONTRIBUTING.md](CONTRIBUTING.md).

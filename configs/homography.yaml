@@ -19,7 +19,7 @@ gmc:                     # Task 2.4 - chuyển động camera giữa frame
   box_pad_px: 8          # nới bbox cầu thủ khi che mask
   overlay_rects: []      # [[x1,y1,x2,y2], ...] vùng overlay tĩnh (tỉ số, logo đài) theo pixel gốc
   ground_only: false     # true = chỉ lấy feature trên mặt cỏ (bỏ khán đài/biển quảng cáo). gsr.prepare dùng true mặc định
-                         #   (3 video SoccerNet: tốt hơn); clip riêng của nhóm chưa kiểm chứng nên để false
+                         #   (chọn trên SNGS-116/117/118 thuộc tập TEST, hệ cuối CÓ dùng -> phải kiểm lại trên valid); clip riêng của nhóm chưa kiểm chứng nên để false
 
 drift:                   # phát hiện drift bằng độ khớp vạch trắng (không cần nhãn)
   enabled: true
@@ -31,12 +31,19 @@ drift:                   # phát hiện drift bằng độ khớp vạch trắng
                          #   vạch khác (lệch hàng mét dù residual vài px) và làm SNGS-118 tệ hơn 3-4 m (xem docs/pipeline/02_homography.md)
   reanchor_ok_px: 2.5
 
+auto:                    # H tự động: NBJW + GMC (homography/auto.py) - cấu hình của hệ cuối
+  every: 5               # chạy NBJW mỗi N frame
+  window: 25             # ghép các neo NBJW trong ±N frame
+  hold: 2                # không có GMC: chỉ giữ H của neo gần nhất tối đa N frame, xa hơn để NaN
+  ground_only: true      # GMC chỉ lấy feature trên mặt cỏ
+
 projection:              # Task 2.5
   pitch_margin_m: 2.0    # cho phép lệch ra ngoài biên (cầu thủ đứng sát vạch, sai số H)
 
 quality:                 # Task 2.7 - cổng chất lượng H (homography/quality.py), ghi H_gate.npz
+                         # KHÔNG dùng trong hệ cuối (NBJW + GMC): ngưỡng dưới đây chọn trên SNGS-116/117/118 thuộc tập TEST
   enabled: true
-  max_line_m: 0.4        # median khoảng cách vạch template -> vạch thật (MÉT) > ngưỡng => frame bị loại (hiệu chuẩn trên 3 video)
+  max_line_m: 0.4        # median khoảng cách vạch template -> vạch thật (MÉT) > ngưỡng => frame bị loại (chọn trên 3 video TEST ở trên)
   soft_line_m: 0.15      # <= mức này thì conf = 1
   every: 5               # đo vạch mỗi N frame
   margin_m: 50.0         # điểm thăm dò ở nửa dưới ảnh được lệch ra ngoài sân tối đa chừng này

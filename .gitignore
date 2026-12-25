@@ -13,6 +13,7 @@ outputs/*
 *.avi
 *.mov
 runs/
+third_party/
 
 # python
 __pycache__/

@@ -145,7 +145,7 @@ Có hai vùng phải che khỏi tập feature:
 - SoccerNet Camera Calibration challenge: benchmark và dữ liệu.
 - Roboflow `sports`: mô hình YOLOv8-pose 32 keypoint sân bóng, dùng được ngay làm baseline.
 
-**Đề xuất cho nhóm:** giữ calibration thủ công theo shot + GMC + tự tái neo theo vạch (đã cài) làm phương án chính. Nếu còn thời gian (sau tuần 6), có thể thử một mô hình keypoint sân (ví dụ Roboflow) để thay bước click tay; interface `H_per_frame.npy` giữ nguyên.
+**Nhóm đã chọn:** NBJW fine-tune + GMC (mục 5.1) làm phương án chính. Calibration click tay + GMC vẫn giữ để đối chiếu; hai cách ghi cùng định dạng `H_per_frame.npy`.
 
 ### 3.3 Tinh chỉnh theo vạch trắng (đã cài, `lines.py`)
 
@@ -227,6 +227,41 @@ Máy không có màn hình: dùng `--points file.json`.
 - Camera zoom mạnh.
 
 Mỗi frame ăn theo anchor gần nhất trong cùng shot.
+
+### 5.1 H tự động bằng NBJW + GMC (cách dùng trong hệ cuối)
+
+Không cần click tay. NBJW hiệu chuẩn camera mỗi 5 frame, GMC nối các frame ở giữa, `nbjw.fuse` lấy trung vị các neo trong ±25 frame.
+
+| | NBJW (No Bells Just Whistles, CVPRW 2024) |
+|---|---|
+| Mã nguồn | https://github.com/mguti97/No-Bells-Just-Whistles |
+| Commit dùng | `bd993b31c2917096c23bb8aadf148314d17f8345` (25/10/2024) |
+| Giấy phép | GPL-2.0. Mã NBJW **không** được chép vào repo này, chỉ clone về máy khi cài |
+| Chỗ sửa | Một chỗ: `patch_numpy2` thay `np.cross` 2 chiều trong `utils/utils_keypoints.py`, vì numpy 2 không còn hỗ trợ |
+| Trọng số | `SV_kp_ft`, `SV_lines_ft`: nhóm fine-tune từ trọng số gốc trên nhãn vạch sân của tập **train** SoccerNet-GSR (6 epoch, LR 1e-5), epoch chọn theo loss trên 12 video valid |
+
+```bash
+git clone https://github.com/mguti97/No-Bells-Just-Whistles third_party/nbjw
+git -C third_party/nbjw checkout bd993b31c2917096c23bb8aadf148314d17f8345
+pip install lsq-ellipse shapely
+# đặt SV_kp_ft, SV_lines_ft (Google Drive của nhóm) vào data/models/nbjw/
+
+python -m soccer_tracking.homography.auto --video data/videos/test_video.mp4     # H_per_frame.npy + H_auto.json
+```
+
+`H_auto.json` ghi cho từng frame nguồn của H (`per_frame_src`) và số neo NBJW đã dùng (`per_frame_anchors`). Frame không có GMC chỉ giữ H của neo gần nhất tối đa 2 frame (`auto.hold`), xa hơn thì để NaN.
+
+Bước 6 (`scripts/video_heatmap.py`) làm cùng phép ghép này trong lúc quét video, nên khi chạy cả pipeline không cần gọi riêng lệnh trên.
+
+### 5.2 Tham số nào được chọn trên tập nào
+
+| Tham số | Chọn trên | Hệ cuối có dùng không |
+|---|---|---|
+| Fine-tune NBJW (có / không), epoch | valid (12 video) | Có |
+| `auto.window`, số keypoint và sai số chiếu tối thiểu của NBJW | valid (các biến thể cho kết quả gần như nhau nên giữ mặc định) | Có |
+| `auto.ground_only` (GMC chỉ lấy điểm trên cỏ) | SNGS-116/117/118, thuộc tập **test** | **Có.** Phải kiểm lại trên valid |
+| `quality.max_line_m`, `quality.soft_line_m` (cổng chất lượng H) | SNGS-116/117/118, thuộc tập **test** | Không |
+| `drift.auto_reanchor` | SNGS-116/117/118, thuộc tập **test** | Không (chỉ có ở cách click tay) |
 
 ---
 
