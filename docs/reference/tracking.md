@@ -193,7 +193,7 @@ Toạ độ sân có cờ riêng nên vẫn train chung được với dataset c
 
 ## 5. Kết quả
 
-> ⚠️ **Toàn bộ số liệu có GT trong mục 5 là trên dữ liệu MÔ PHỎNG** (`sim/`), viết trước khi nhóm có SoccerNet-GSR. Kết quả trên 49 video test thật của SoccerNet-GSR nằm trong mô tả PR bước 3 (Tracking).
+> ⚠️ **Toàn bộ số liệu có GT dưới đây là trên dữ liệu MÔ PHỎNG** (`sim/`). Nhóm chưa có GT tracking thật (Task 7.2), nên chưa có dữ liệu thật để chấm.
 >
 > Cách mô phỏng:
 > - 22 cầu thủ + 1 trọng tài, đội hình co cụm ngẫu nhiên.
@@ -284,38 +284,3 @@ Clip có khoảng 23 người trong khung hình, dài 218 frame.
    - Tune lại `window`, `edge_thresh`.
 3. **M3:** xuất `outputs/<clip>/team/det_team.npy` (cùng thứ tự dòng với detections). Tracker tự đọc khi chạy với `team_source: file`.
 4. Thêm cấp tracklet kiểu SUSHI nếu muốn nối track dài hạn tốt hơn OCR.
-
-## 6. Kết quả trên SoccerNet-GSR (dữ liệu thật)
-
-49 video test, YOLO11m 1280 đã bỏ box trùng, H tự động (NBJW fine-tune + GMC), chia đội theo tracklet, nối track bằng
-ReID ở ngưỡng 0.6, nội suy khe tối đa 25 frame. Chấm trên mặt sân bằng sn-trackeval; mọi dòng dùng cùng detection, H và
-hậu xử lý.
-
-| Tracker | HOTA | DetA | AssA | IDF1 | MOTA | IDSW | Frag |
-|---|---|---|---|---|---|---|---|
-| SORT | 76.7 | 80.2 | 73.3 | 83.6 | 83.5 | 1320 | 2375 |
-| ByteTrack | 77.4 | 81.4 | 73.6 | 83.6 | 84.9 | 1216 | 2263 |
-| gnn_real (GNN không ReID) | 80.3 | 83.7 | 77.0 | 86.2 | 87.5 | 926 | 1455 |
-| B_tuned (Kalman trên sân) | 80.9 | 84.3 | 77.6 | 86.5 | 88.2 | 952 | 1542 |
-| gnn_reid | 81.0 | 84.0 | 78.1 | 86.8 | 88.0 | 883 | **1441** |
-| gnn_real, sigma_a = 6 | 80.5 | 83.8 | 77.4 | 86.4 | 87.5 | 956 | 1503 |
-| gnn_reid, sigma_a = 6 | 81.3 | 84.1 | 78.6 | 87.0 | 88.0 | 895 | 1470 |
-| **B_tuned_reid** (Kalman + chi phí ReID) | **82.4** | **84.6** | **80.3** | **88.6** | **88.3** | **843** | 1532 |
-
-Chênh lệch HOTA trung bình từng video, khoảng tin cậy 95 % (bootstrap theo cặp): gnn_reid − B_tuned = +0.08
-[−0.57, +0.72]; B_tuned_reid − gnn_reid = +1.30 [+0.65, +1.99], và +1.06 [+0.36, +1.76] khi GNN
-cũng dùng sigma_a = 6. Vậy phần tăng đến từ ReID, không phải từ GNN.
-
-- `w_reid = 0.5` chọn trên 12 video valid (thử 0.25, 0.5, 1.0, 2.0: HOTA 78.2, 78.3, 78.3, 77.5). Trên valid,
-  `B_tuned_reid` và `gnn_reid` ngang nhau (78.3 và 78.5).
-- 49 video test chỉ đến từ 3 trận, nên khoảng tin cậy thật rộng hơn con số ở trên.
-
-**Hai điểm GNN tracker khác PitchTracker:**
-
-- OCR nay chặn ghép khác đội như PitchTracker. Các số ở trên không đổi, vì lúc tracking chưa biết đội của cầu thủ.
-- Tầng conf thấp vẫn xét mọi track còn thừa. Đã thử chỉ xét track vừa bám ở frame trước (`low_last_only: true`): HOTA valid
-  của gnn_reid giảm từ 78.5 xuống 77.0, nên giữ như cũ.
-
-**Vì sao nội suy làm IDSW giảm:** nội suy không đổi ID. Khi track bị hở vài frame, bước chấm có thể ghép nhãn đó với người
-đứng gần (dưới 2.4 m), rồi ID cũ quay lại. Với B_tuned chưa bỏ box trùng, 801 trên 1867 lần đổi ID xảy ra lúc track cũ đang ở
-khe ngắn; sau nội suy còn 8.

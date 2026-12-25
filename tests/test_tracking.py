@@ -6,7 +6,7 @@ from soccer_tracking.sim.scene import SimConfig, simulate
 from soccer_tracking.tracking.assoc import angle_cost, iou_matrix, linear_assignment
 from soccer_tracking.tracking.base import run_tracker
 from soccer_tracking.tracking.kalman import measurement_cov, pitch_kf, sort_kf, sort_predict, x_to_xyxy, xyxy_to_z
-from soccer_tracking.tracking.pitch_tracker import PitchTracker, cosine_distance
+from soccer_tracking.tracking.pitch_tracker import PitchTracker
 from soccer_tracking.tracking.sort import SortTracker
 from soccer_tracking.types import Detection
 
@@ -125,32 +125,3 @@ def test_gnn_graph_and_tracker(sim, tmp_path):
     trk = GNNTracker(25, checkpoint=str(ck))
     out = run_tracker(trk, seq.dets_by_frame, seq.H, appearance_by_frame=seq.app_by_frame, n_frames=60)
     assert len(out) > 0 and len({t.track_id for t in out}) < 60
-
-
-def test_reid_cost_separates_close_players():
-    """Hai người đứng sát nhau rồi đổi chỗ nhanh: chỉ vị trí thì nhầm ID, thêm cost ReID thì giữ đúng (B_tuned_reid)."""
-    H = np.diag([0.05, 0.05, 1.0])                                   # 20 px = 1 m
-    hist = np.full(48, 1 / 48)
-    fa, fb = np.r_[hist, 1.0, 0.0], np.r_[hist, 0.0, 1.0]
-
-    def det(f, x, i):
-        return Detection(f, (x - 10, 340.0, x + 10, 400.0), 0.9, 0, "player", i)
-
-    def run(**kw):
-        tr = PitchTracker(use_team=False, use_ocm=False, use_ocr=False, use_oru=False, min_hits=1, **kw)
-        ids = []
-        for f in range(12):
-            xa, xb = (400.0, 408.0) if f < 8 else (408.0, 400.0)     # frame 8: đổi chỗ
-            out = tr.update(f, [det(f, xa, 0), det(f, xb, 1)], H, None, np.array([fa, fb]))
-            ids.append({round(sum(t.bbox[::2]) / 2): t.track_id for t in out})
-        return ids[7], ids[11]
-
-    before, after = run()
-    assert before[400] == after[400]                                 # chỉ vị trí: ID dính vào chỗ đứng -> nhầm người
-    before, after = run(use_reid=True, w_reid=0.5)
-    assert before[400] == after[408] and before[408] == after[400]
-
-
-def test_cosine_distance_missing_feature_costs_nothing():
-    C = cosine_distance(np.array([[1.0, 0.0], [0.0, 0.0]]), np.array([[2.0, 0.0], [0.0, 3.0]]))
-    assert np.allclose(C, [[0.0, 1.0], [0.0, 0.0]])

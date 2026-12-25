@@ -1,11 +1,10 @@
 """Sports-aware tracker cổ điển trên mặt sân (Task 3.4, 3.5, 3.6).
 
     C(i, j) = [w_dist·min(D_BEV/d_norm, 1) + w_IoU·(1 − IoU)] / (w_dist + w_IoU)
-              + w_team·Cost_team + w_app·Cost_app + w_reid·Cost_reid + w_ocm·Cost_OCM
+              + w_team·Cost_team + w_app·Cost_app + w_ocm·Cost_OCM
     D_BEV   = ‖ XY_KF_pred(track i) − XY(det j) ‖  (mét)
     Gating  : ‖ XY_last_obs − XY(det) ‖ ≤ v_max·Δt + margin  (v_max = 10 m/s)  -> ngoài cổng = ∞
     Cost_team = 1 nếu đội của track ≠ đội của detection (cả hai đã biết), ngược lại 0.
-    Cost_reid = 1 − cosine(đặc trưng ReID trung bình trượt của track, ReID của detection).
 
 Thứ tự ghép mỗi frame:
   1. Tầng 1  – detection conf ≥ high_thresh  vs mọi track (đang bám + tạm mất ≤ max_age)
@@ -37,7 +36,6 @@ DEFAULTS = dict(
     use_bev=True, use_iou=True, use_team=True, use_app=False, use_ocm=True, use_ocr=True, use_oru=True,
     two_stage=True, sigma_a=3.0, sigma_m=0.5, sigma_px=3.0,
     ocm_delta=3, ocm_min_speed=1.0, ocr_thresh=0.8, output_predicted=False,
-    use_reid=False, w_reid=0.0, hist_dim=48,      # appearance = [histogram áo (hist_dim) | ReID] khi use_reid
 )
 
 
@@ -46,16 +44,6 @@ def hist_distance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     if len(a) == 0 or len(b) == 0:
         return np.zeros((len(a), len(b)))
     return 1.0 - np.minimum(a[:, None, :], b[None, :, :]).sum(axis=2)
-
-
-def cosine_distance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """1 − cosine giữa (N,D) và (M,D); hàng toàn 0 (không có đặc trưng) -> cost 0 (không phạt)."""
-    if len(a) == 0 or len(b) == 0:
-        return np.zeros((len(a), len(b)))
-    na, nb = np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1)
-    C = 1.0 - (a @ b.T) / np.maximum(na[:, None] * nb[None, :], 1e-9)
-    C[(na[:, None] < 1e-6) | (nb[None, :] < 1e-6)] = 0.0
-    return C
 
 
 class PitchTracker(BaseTracker):
@@ -111,13 +99,7 @@ class PitchTracker(BaseTracker):
         if c["use_app"] and app is not None and c["w_app"] > 0:
             ta = [t.app for t in T]
             if all(a is not None for a in ta):
-                k = c["hist_dim"] if c["use_reid"] else None
-                C = C + c["w_app"] * hist_distance(np.array(ta)[:, :k], np.asarray(app)[:, :k])
-        if c["use_reid"] and app is not None and c["w_reid"] > 0:
-            ta = [t.app for t in T]
-            if all(a is not None for a in ta):
-                C = C + c["w_reid"] * cosine_distance(np.array(ta)[:, c["hist_dim"]:],
-                                                      np.asarray(app)[:, c["hist_dim"]:])
+                C = C + c["w_app"] * hist_distance(np.array(ta), np.asarray(app))
         if c["use_ocm"] and have_xy and c["w_ocm"] > 0:
             C = C + c["w_ocm"] * ocm_cost(T, det_xy, c["ocm_delta"], c["ocm_min_speed"])
         return C

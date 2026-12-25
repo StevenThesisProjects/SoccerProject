@@ -30,8 +30,7 @@ from .model import load_checkpoint
 DEFAULTS = dict(window=None, k_neighbors=None, edge_thresh=0.5, edge_thresh_low=0.7, high_thresh=0.5,
                 low_thresh=0.1, new_track_thresh=0.6, max_age=30, min_hits=3, use_ocr=True, v_max=10.0,
                 gate_margin=1.5, ocr_thresh=0.8, sigma_a=3.0, sigma_m=0.5, sigma_px=3.0, use_oru=True,
-                output_predicted=False, device="cpu", checkpoint=None,
-                low_last_only=False)      # True = tầng conf thấp chỉ xét track vừa bám ở frame trước (như PitchTracker)
+                output_predicted=False, device="cpu", checkpoint=None)
 
 
 class GNNTracker(BaseTracker):
@@ -158,20 +157,16 @@ class GNNTracker(BaseTracker):
         m1, um_t, um_d = linear_assignment(1 - S[:, hi], 1 - c["edge_thresh"])
         matched += [(ti, hi[di]) for ti, di in m1]
         rem_hi = hi[um_d]
-        cand = np.array([i for i in um_t if self.tracks[i].tsu == 1], int) if c["low_last_only"] else um_t
-        if len(lo) and len(cand):
-            m2, _, _ = linear_assignment(1 - S[np.ix_(cand, lo)], 1 - c["edge_thresh_low"])
-            matched += [(cand[ti], lo[di]) for ti, di in m2]
-            um_t = np.setdiff1d(um_t, cand[m2[:, 0]] if len(m2) else [])
+        if len(lo) and len(um_t):
+            m2, um_t2, _ = linear_assignment(1 - S[np.ix_(um_t, lo)], 1 - c["edge_thresh_low"])
+            matched += [(um_t[ti], lo[di]) for ti, di in m2]
+            um_t = um_t[um_t2]
         if c["use_ocr"] and len(um_t) and len(rem_hi):
             T3 = [self.tracks[i] for i in um_t]
-            m3, _, _ = ocr_associate(T3, [dets[i] for i in rem_hi], None if det_xy is None else det_xy[rem_hi],
+            m3, _, um_d3 = ocr_associate(T3, [dets[i] for i in rem_hi], None if det_xy is None else det_xy[rem_hi],
                                          frame_id, self.fps, c["v_max"], c["gate_margin"], c["ocr_thresh"])
-            # chặn khác đội khi cả hai bên đã biết đội (như PitchTracker)
-            ok = [(ti, di) for ti, di in m3 if TEAM_UNKNOWN in (T3[ti].team, teams[rem_hi[di]])
-                  or T3[ti].team == teams[rem_hi[di]]]
-            matched += [(um_t[ti], rem_hi[di]) for ti, di in ok]
-            rem_hi = np.setdiff1d(rem_hi, [rem_hi[di] for _, di in ok])
+            matched += [(um_t[ti], rem_hi[di]) for ti, di in m3]
+            rem_hi = rem_hi[um_d3]
 
         for ti, di in matched:
             self._update_track(self.tracks[ti], dets[di], frame_id, det_xy, det_R, teams, app, di)

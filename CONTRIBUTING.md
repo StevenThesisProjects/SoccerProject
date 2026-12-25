@@ -65,5 +65,5 @@ Không commit: video, `*.pt`, `outputs/`, notebook có output lớn (đã chặn
 
 ## 5. Dữ liệu dùng chung
 
-- Video, trọng số (`gsr_yolo11m_1280.pt`), GT: để trên Google Drive nhóm, tải về đúng cấu trúc trong `data/README.md`.
+- Video, `best.pt`, GT: để trên Google Drive nhóm, tải về đúng cấu trúc trong `data/README.md`.
 - Output dùng chung cho cả nhóm (vd `detections_final`) phải ghi rõ commit + config trong file `.meta.json` (step1 tự ghi).
