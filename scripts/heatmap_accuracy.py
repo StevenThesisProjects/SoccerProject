@@ -11,9 +11,11 @@ intersection) của hai mật độ chuẩn hoá tổng = 1: 1.0 = giống hệt
   coverage     % thời gian có mặt của cầu thủ mà track ID đó phủ được; purity: % điểm của track ID đó thuộc đúng cầu thủ
 Khớp dự đoán ↔ nhãn theo từng frame bằng IoU bbox (Hungarian, IoU ≥ 0.5) -> dùng được cho cả bbox nhãn lẫn YOLO.
 """
-import argparse, json
-from collections import Counter, defaultdict
+import argparse
+import json
+from collections import Counter
 from pathlib import Path
+
 import cv2
 import numpy as np
 import pandas as pd
@@ -82,13 +84,14 @@ def eval_seq(gt, tr, min_frames=50):
     out = {"all_sim": sim(dens(gt[["X", "Y"]].values), dens(tr[["X_m", "Y_m"]].values))}
     tr_xy = {k: g[["X_m", "Y_m"]].values for k, g in tr.groupby("track_id")}
     per = []
-    for gid, g in m[m.role.isin(["player", "goalkeeper"])].groupby("gid"):
+    for _, g in m[m.role.isin(["player", "goalkeeper"])].groupby("gid"):
         if len(g) < min_frames:
             continue
         dg = dens(g[["X", "Y"]].values)
         hit = g.dropna(subset=["track_id"]).astype({"track_id": int})
         if hit.empty:
-            per.append((0, 0, 0, 0)); continue
+            per.append((0, 0, 0, 0))
+            continue
         # union: vị trí dự đoán ở đúng các frame của cầu thủ (mọi ID của họ) -> chỉ còn lỗi H
         u = hit.merge(tr[["frame_id", "track_id", "X_m", "Y_m"]], on=["frame_id", "track_id"])
         best, n = Counter(hit.track_id).most_common(1)[0]
