@@ -20,10 +20,10 @@ dependencies:
   - pip
   - pip:
       - ultralytics>=8.3
-      - opencv-python>=4.8
+      - opencv-python==5.0.0.93   # bản 5.1 làm test_calibration_and_refine lỗi
       - lap>=0.5.12
       - torch_geometric>=2.5
-      - git+https://github.com/SoccerNet/sn-trackeval.git   # TrackEval + GS-HOTA
+      - git+https://github.com/SoccerNet/sn-trackeval.git@9c25232f6f2b56c9f203f1eb55784ff1e97df683   # TrackEval + GS-HOTA
       - SoccerNet
       - ruff>=0.5
       - -e .

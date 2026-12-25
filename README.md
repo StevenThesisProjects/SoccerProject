@@ -43,13 +43,13 @@ pytest -q                  # kiểm tra cài đặt (không cần GPU / model)
 ## Chạy Step 1
 
 ```bash
-# đặt best.pt vào data/models/, video vào data/videos/
+# đặt gsr_yolo11m_1280.pt vào data/models/ (lấy từ Google Drive nhóm, xem data/README.md), video vào data/videos/
 python -m soccer_tracking.step1_detect --config configs/step1.yaml \
-    --model data/models/best.pt --video data/videos/clip01.mp4
+    --model data/models/gsr_yolo11m_1280.pt --video data/videos/clip01.mp4
 
 # test nhanh 300 frame, không xuất video
 python -m soccer_tracking.step1_detect --config configs/step1.yaml \
-    --model data/models/best.pt --video data/videos/clip01.mp4 --max-frames 300 --no-video
+    --model data/models/gsr_yolo11m_1280.pt --video data/videos/clip01.mp4 --max-frames 300 --no-video
 ```
 
 Output trong `outputs/clip01/step1/`: `detections_v2.parquet`, `detections_v2.meta.json`, `step1_output.mp4`, `step1_sample_frame.jpg`.
@@ -71,6 +71,10 @@ Chi tiết, kết quả và lệnh train GNN / tune / benchmark: [docs/tracking.
 
 ## Chạy P2 Homography
 
-Xem [docs/homography.md](docs/homography.md) mục 5 (calibrate → dynamic → project → evaluate).
+```bash
+python -m soccer_tracking.homography.auto --video data/videos/test_video.mp4      # NBJW + GMC -> H_per_frame.npy
+```
+
+Cài NBJW (commit, giấy phép, trọng số): [docs/reference/homography.md](docs/reference/homography.md) mục 5.1. Cách click tay (calibrate → dynamic → project → evaluate): mục 5.
 
 Schema chi tiết: [docs/schema.md](docs/schema.md). Quy tắc branch/PR: [CONTRIBUTING.md](CONTRIBUTING.md).
