@@ -8,6 +8,7 @@
     # ablation feature
     python -m soccer_tracking.gnn.train ... --no-bev      # bỏ toạ độ sân
     python -m soccer_tracking.gnn.train ... --no-app      # bỏ màu áo
+    python -m soccer_tracking.gnn.train ... --use-reid    # thêm ReID (cần reid.npy trong mỗi seq: reid/extract.py)
 
 Đầu ra: <out>/best.pt, last.pt, log.csv, metrics.json (edge F1/AUC/precision/recall trên val).
 """
@@ -37,6 +38,8 @@ def build_dataset(roots, gcfg: GraphConfig, stride: int) -> list:
             continue
         c = GraphConfig(**{**asdict(gcfg), "img_w": s.info.get("width", 1920), "img_h": s.info.get("height", 1080),
                            "fps": s.fps})
+        if gcfg.use_reid and s.reid_by_frame is None:
+            print(f"⚠️  {d.name}: thiếu reid.npy -> ReID = 0 (chạy reid/extract.py trước)")
         if s.H is None and gcfg.use_bev:
             print(f"ℹ️  {d.name}: không có H -> node/edge không có toạ độ sân")
         g = window_graphs(s, c, stride)
@@ -82,6 +85,8 @@ def main(argv=None):
     ap.add_argument("--no-app", action="store_true")
     ap.add_argument("--no-vel", action="store_true")
     ap.add_argument("--use-team", action="store_true")
+    ap.add_argument("--use-reid", action="store_true", help="ReID làm đặc trưng node + cạnh (cần reid.npy)")
+    ap.add_argument("--reid-dim", type=int, default=128)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
 
@@ -94,7 +99,7 @@ def main(argv=None):
         mcfg = ck["model_cfg"]
     else:
         gcfg = GraphConfig(window=a.window, k_neighbors=a.k_neighbors, use_bev=not a.no_bev, use_app=not a.no_app,
-                           use_vel=not a.no_vel, use_team=a.use_team)
+                           use_vel=not a.no_vel, use_team=a.use_team, use_reid=a.use_reid, reid_dim=a.reid_dim)
         mcfg = dict(node_in=gcfg.node_dim(), edge_in=gcfg.edge_dim(), hn=a.hidden, he=32, steps=a.steps)
     print(f"device={device} graph_cfg={asdict(gcfg)}")
     t0 = time.time()
@@ -112,7 +117,7 @@ def main(argv=None):
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
     a.out.mkdir(parents=True, exist_ok=True)
     log = a.out / "log.csv"
-    log.write_text("epoch,train_loss,val_f1,val_auc,val_ap,val_precision,val_recall,sec\n")
+    log.write_text("epoch,train_loss,val_f1,val_auc,val_ap,val_precision,val_recall,sec\n", encoding="utf-8")
     best = -1.0
     for ep in range(1, a.epochs + 1):
         model.train()
@@ -127,7 +132,7 @@ def main(argv=None):
             losses.append(loss.item())
         sched.step()
         m = evaluate(model, vl, device)
-        with log.open("a") as f:
+        with log.open("a", encoding="utf-8") as f:
             f.write(f"{ep},{np.mean(losses):.4f},{m['f1']:.4f},{m['auc']:.4f},{m['ap']:.4f},{m['precision']:.4f},"
                     f"{m['recall']:.4f},{time.time() - t1:.1f}\n")
         print(f"ep {ep:02d} loss {np.mean(losses):.4f} | val F1 {m['f1']:.4f} AUC {m['auc']:.4f} "
@@ -137,7 +142,7 @@ def main(argv=None):
         if m["f1"] > best:
             best = m["f1"]
             save_checkpoint(a.out / "best.pt", model, asdict(gcfg), mcfg, extra)
-            (a.out / "metrics.json").write_text(json.dumps({"best_epoch": ep, **m}, indent=2))
+            (a.out / "metrics.json").write_text(json.dumps({"best_epoch": ep, **m}, indent=2), encoding="utf-8")
     print(f"✅ best val F1 {best:.4f} -> {a.out / 'best.pt'}")
 
 

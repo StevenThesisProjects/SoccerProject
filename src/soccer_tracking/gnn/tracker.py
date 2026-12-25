@@ -7,6 +7,9 @@ Mỗi frame t:
   4. Gating vật lý (v ≤ v_max) -> cost = 1 − điểm -> Hungarian (tầng conf cao, rồi conf thấp với ngưỡng chặt hơn).
   5. Track/det còn thừa -> OCR (dùng lại `tracking.oc.ocr_associate`) để nối track mất lâu hơn K frame.
   6. Sinh/xoá track (new_track_thresh, max_age) như tracker cổ điển.
+
+`appearance` mỗi detection = [histogram màu (app_dim) | ReID (reid_dim, tuỳ chọn)] (tracking/run.py ghép khi seq có
+reid.npy). Checkpoint không dùng ReID chỉ đọc phần histogram.
 """
 
 from __future__ import annotations
@@ -67,6 +70,15 @@ class GNNTracker(BaseTracker):
                     owner.append(ti)
         return rows, np.array(owner, int)
 
+    def _split(self, a):
+        """[hist | reid] -> (hist (n, D), reid (n, R) | None)."""
+        D, R = self.gcfg.app_dim, self.gcfg.reid_dim
+        a = np.asarray(a, float).reshape(len(a), -1)
+        if a.shape[1] == 0:
+            a = np.full((len(a), D), 1.0 / D)
+        reid = a[:, D:D + R] if self.gcfg.use_reid and a.shape[1] >= D + R else None
+        return a[:, :D], reid
+
     def _table(self, obs_rows, dets, det_xy, frame, teams, app) -> NodeTable:
         D = self.gcfg.app_dim
         nh = len(obs_rows)
@@ -77,15 +89,17 @@ class GNNTracker(BaseTracker):
         xy_d = det_xy if det_xy is not None else np.full((len(dets), 2), np.nan)
         xy = np.array(list(xy_h) + list(xy_d), float).reshape(-1, 2)
         vel = np.array([o.node["vel"] for o in obs_rows] + [(np.nan, np.nan)] * len(dets), float).reshape(-1, 2)
-        if self.gcfg.use_app:
-            ah = [o.app if o.app is not None else np.full(D, 1.0 / D) for o in obs_rows]
-            ad = list(app) if app is not None else [np.full(D, 1.0 / D)] * len(dets)
-            ap = np.array(ah + ad, float).reshape(-1, D)
-        else:
-            ap = None
+        full = [o.app if o.app is not None else np.full(D, 1.0 / D) for o in obs_rows]
+        full += list(app) if app is not None else [np.full(D, 1.0 / D)] * len(dets)
+        width = max(len(x) for x in full) if full else D
+        full = np.array([np.r_[x, np.zeros(width - len(x))] for x in full], float).reshape(-1, width)
+        hist, reid = self._split(full)
+        if self.gcfg.use_reid and reid is None and not getattr(self, "_warned", False):
+            print("⚠️  GNN được train với ReID nhưng sequence không có reid.npy -> ReID = 0")
+            self._warned = True
         tm = np.array([o.node["team"] for o in obs_rows] + list(teams), int)
         _ = nh
-        return NodeTable(fr, bb, cf, xy, vel, ap, tm)
+        return NodeTable(fr, bb, cf, xy, vel, hist if self.gcfg.use_app else None, tm, None, reid)
 
     @torch.no_grad()
     def _scores(self, frame, dets, det_xy, teams, app):

@@ -86,7 +86,7 @@ def main(argv=None):
     print(f"{len(inputs)} sequence")
 
     if a.eval_only:
-        spec = yaml.safe_load(a.eval_only.read_text())
+        spec = yaml.safe_load(a.eval_only.read_text(encoding="utf-8"))
         m = evaluate_spec(inputs, "eval", spec, common, a.team_source, a.team_noise)
         print(json.dumps(m, indent=2))
         return
@@ -112,12 +112,12 @@ def main(argv=None):
         print(f"[{i:03d}] {a.objective}={m[a.objective]:.2f} IDF1={m['IDF1']:.1f} IDSW={m['IDSW']:.1f}"
               f" ({time.time() - t0:.0f}s){tag}")
         pd.DataFrame(rows).to_csv(out / "trials.csv", index=False)
-    (out / "best.yaml").write_text(yaml.safe_dump(best_spec, sort_keys=False, allow_unicode=True))
+    (out / "best.yaml").write_text(yaml.safe_dump(best_spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
     (out / "best.json").write_text(json.dumps({"objective": a.objective, "value": best, "base": base_m,
                                                "best_spec": best_spec,
                                                "best_metrics": rows[int(np.argmax([r[a.objective] for r in rows]))],
                                                "seqs": [str(s) for s in a.seqs], "team_source": a.team_source,
-                                               "team_noise": a.team_noise}, indent=2, default=str))
+                                               "team_noise": a.team_noise}, indent=2, default=str), encoding="utf-8")
     print(f"✅ best {a.objective}={best:.2f} -> {out / 'best.yaml'}")
 
 

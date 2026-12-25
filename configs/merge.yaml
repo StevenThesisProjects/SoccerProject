@@ -1,0 +1,8 @@
+# Nối tracklet dài hạn bằng ReID (tracking/merge.py, chạy bằng soccer_tracking.gsr.merge). Ngưỡng chọn trên `valid`.
+thresh: 0.6        # cosine tối thiểu giữa đặc trưng trung bình hai cụm (ReID); với feature=hist là độ trùng histogram
+feature: reid      # reid (reid.npy) | hist (appearance.npy, baseline không ReID)
+v_max: 8.0         # m/s: cầu thủ không thể đi xa hơn v_max·Δt + margin giữa hai đoạn
+margin: 5.0        # m, bù sai số H và vị trí cuối/đầu đoạn
+min_len: 5         # frame: tracklet ngắn hơn không nối (đặc trưng ngoại hình quá nhiễu)
+max_gap_s: null    # giây: khoảng trống tối đa giữa hai đoạn (null = không giới hạn)
+occ_thresh: 0.3    # bỏ detection bị che > 30 % khi tính đặc trưng trung bình

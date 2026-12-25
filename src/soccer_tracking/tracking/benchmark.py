@@ -37,7 +37,7 @@ def main(argv=None):
     specs = {n: resolve(cfg, n) for n in a.tracker}
     for e in a.extra:
         n, p = e.split("=", 1)
-        specs[n] = yaml.safe_load(Path(p).read_text())
+        specs[n] = yaml.safe_load(Path(p).read_text(encoding="utf-8"))
     rows = []
     for d in seq_dirs(a.seqs):
         inp = load_seq_inputs(d, a.h_mode)
@@ -54,7 +54,7 @@ def main(argv=None):
     md = ["| Tracker | " + " | ".join(KEYS) + " | FPS |", "|---" * (len(KEYS) + 2) + "|"]
     for n, r in summ.iterrows():
         md.append(f"| {n} | " + " | ".join(f"{r[k]:.1f}" for k in KEYS) + f" | {r['fps']:.0f} |")
-    (a.out / "summary.md").write_text("\n".join(md) + "\n")
+    (a.out / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
 
 

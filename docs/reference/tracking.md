@@ -275,6 +275,8 @@ Clip có khoảng 23 người trong khung hình, dài 218 frame.
 
 ### 5.5 Việc tiếp theo
 
+> Kết quả kiểm tra độc lập (stress test lỗi H, nội suy khoảng mất): [review_p3.md](review_p3.md).
+
 1. **M4:** gán GT 3–5 clip (Task 7.2). Chạy `datasets.from_clip` để tạo sequence, rồi chạy `tracking.benchmark` và `tracking.tune` trên clip val thật để chốt cấu hình. Baseline giao M4: `outputs/test_video/tracks_baseline.csv` và `_mot.txt`.
 2. **GNN:**
    - Pretrain trên sim + SportsMOT football + SoccerNet-Tracking (`datasets.convert_mot`, chạy GPU trên Kaggle).

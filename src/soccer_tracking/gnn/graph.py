@@ -9,7 +9,11 @@
 
 Đặc trưng (feature flags để ablation, Task 3.11):
   node: [X, Y] (mét, chuẩn hoá) | [u, v] ảnh | [w, h] | conf | vận tốc prior từ pitch-KF | histogram màu áo
+        | [ReID D chiều, khi use_reid]
   edge: Δt, ΔX, ΔY, d/gate, Δu, Δv, log tỉ lệ w/h, IoU, khoảng cách màu, lệch vận tốc so với KF, cùng đội
+        | [khoảng cách cosine ReID, khi use_reid]
+ReID vừa là đặc trưng node vừa là đặc trưng cạnh, như paper hockey (arXiv 2405.13397). Checkpoint cũ không có
+`use_reid` -> mặc định False, số chiều không đổi.
 """
 
 from __future__ import annotations
@@ -37,12 +41,14 @@ class GraphConfig:
     img_h: float = 1080.0
     fps: float = 25.0
     app_dim: int = 48
+    use_reid: bool = False
+    reid_dim: int = 128
 
     def node_dim(self) -> int:
-        return 2 + 2 + 2 + 1 + 1 + 3 + (self.app_dim if self.use_app else 0)
+        return 2 + 2 + 2 + 1 + 1 + 3 + (self.app_dim if self.use_app else 0) + (self.reid_dim if self.use_reid else 0)
 
     def edge_dim(self) -> int:
-        return 1 + 4 + 2 + 2 + 1 + 1 + 1 + 1
+        return 1 + 4 + 2 + 2 + 1 + 1 + 1 + 1 + (1 if self.use_reid else 0)
 
 
 @dataclass
@@ -56,6 +62,7 @@ class NodeTable:
     app: np.ndarray | None   # (N,D)
     team: np.ndarray         # (N,) -1 chưa biết
     label: np.ndarray | None = None   # (N,) gt id, -1 = FP / chưa gán
+    reid: np.ndarray | None = None    # (N,R) ReID chuẩn hoá L2, None = không có
 
     def __len__(self):
         return len(self.frame)
@@ -67,7 +74,7 @@ class NodeTable:
             if any(a is None for a in arrs):
                 return None
             return np.concatenate(arrs, axis=0)
-        return NodeTable(*(cat(n) for n in ("frame", "bbox", "conf", "xy", "vel", "app", "team", "label")))
+        return NodeTable(*(cat(n) for n in ("frame", "bbox", "conf", "xy", "vel", "app", "team", "label", "reid")))
 
 
 def iou_pairs(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -92,6 +99,8 @@ def node_features(nt: NodeTable, cfg: GraphConfig) -> np.ndarray:
          vel / 10.0, has_v[:, None].astype(float)]
     if cfg.use_app:
         f.append(nt.app if nt.app is not None else np.full((len(nt), cfg.app_dim), 1.0 / cfg.app_dim))
+    if cfg.use_reid:
+        f.append(nt.reid if nt.reid is not None else np.zeros((len(nt), cfg.reid_dim)))
     return np.concatenate(f, axis=1).astype(np.float32)
 
 
@@ -152,6 +161,10 @@ def build_edges(nt: NodeTable, cfg: GraphConfig, only_dst_frame: int | None = No
     attr = np.c_[dtf / 10.0, dxy / 10.0, np.minimum(dist / gate, 3.0), both.astype(float),
                  np.clip(duv, -10, 10), np.log(hgt[dst] / hgt[src]), np.log(wid[dst] / wid[src]), iou, app_d,
                  np.minimum(vdev, 3.0), same_team]
+    if cfg.use_reid:
+        # 1 − cosine (ReID đã chuẩn hoá L2); thiếu ReID -> 0.5 (trung tính)
+        rd = 1.0 - (nt.reid[src] * nt.reid[dst]).sum(axis=1) if nt.reid is not None else np.full(len(src), 0.5)
+        attr = np.c_[attr, rd]
     return np.stack([src, dst]).astype(np.int64), attr.astype(np.float32)
 
 
@@ -222,6 +235,7 @@ def seq_node_tables(seq, cfg: GraphConfig, with_labels: bool = True, classes=("p
             xy = np.full((len(D), 2), np.nan)
         v = vel[f] if vel is not None else np.full((len(D), 2), np.nan)
         app = seq.app_by_frame[f][keep] if seq.app_by_frame is not None else None
+        reid = seq.reid_by_frame[f][keep] if cfg.use_reid and seq.reid_by_frame is not None else None
         team = np.array([seq.team_by_frame[f][i] for i in keep]) if seq.team_by_frame is not None \
             else np.full(len(D), -1)
         lab = None
@@ -230,7 +244,8 @@ def seq_node_tables(seq, cfg: GraphConfig, with_labels: bool = True, classes=("p
         out[f] = NodeTable(np.full(len(D), f), np.array([d.bbox for d in D], float).reshape(-1, 4),
                            np.array([d.conf for d in D], float), xy, v,
                            None if app is None else np.asarray(app, float).reshape(len(D), -1),
-                           team.astype(int), lab)
+                           team.astype(int), lab,
+                           None if reid is None else np.asarray(reid, float).reshape(len(D), -1))
     return out
 
 

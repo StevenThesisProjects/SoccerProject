@@ -111,7 +111,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     names = None
     if a.only_list:
-        names = {x.strip() for x in a.only_list.read_text().split() if x.strip()}
+        names = {x.strip() for x in a.only_list.read_text(encoding="utf-8").split() if x.strip()}
     seqs = [p for p in sorted(a.src.iterdir()) if (p / "gt" / "gt.txt").exists() and (names is None or p.name in names)]
     for i, s in enumerate(seqs[: a.limit]):
         d = convert(s, a.out, a.source, a.license_, a.split, a.use_det, a.appearance, seed=i)

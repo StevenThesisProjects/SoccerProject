@@ -13,7 +13,7 @@ DEFAULT_CONFIG = Path("configs/tracker.yaml")
 
 def load_tracker_config(path=None) -> dict:
     p = Path(path) if path else DEFAULT_CONFIG
-    return yaml.safe_load(p.read_text()) if p.exists() else {"trackers": {}}
+    return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {"trackers": {}}
 
 
 def resolve(cfg: dict, name: str) -> dict:

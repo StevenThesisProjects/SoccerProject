@@ -54,7 +54,7 @@ trackers:
   C_pitch_team:
     inherit: B_pitch
     use_team: true
-    w_team: 0.2           # MỀM: w_team=1 làm IDSW bùng nổ khi team classifier sai 5–15% (docs/tracking.md §5.3)
+    w_team: 0.2           # MỀM: w_team=1 làm IDSW bùng nổ khi team classifier sai 5–15% (docs/reference/tracking.md §5.3)
 
   # ── D) C + OC-SORT (OCM, OCR, ORU) (Task 3.6) ──
   D_pitch_team_oc:
@@ -71,6 +71,13 @@ trackers:
     inherit: D_pitch_team_oc
     use_app: true
     w_app: 0.5
+
+  # ── B chỉnh trên 12 video valid với YOLO + H kp + nối ReID 0.6 + nội suy 25 frame (scripts/quick_valid.py, 22/10) ──
+  # KF cho phép đổi hướng nhanh hơn (sigma_a 3 -> 6). high_thresh 0.6 tốt hơn chút với detector 960 nhưng tệ hơn với
+  # bản 1280 (conf thấp hơn) -> giữ 0.5 cho bền với detector
+  B_tuned:
+    inherit: B_pitch
+    sigma_a: 6.0
 
   # ── GNN tracker (Task 3.12) - cần checkpoint đã train ──
   gnn:
@@ -114,6 +121,15 @@ trackers:
     high_thresh: 0.37
     new_track_thresh: 0.584
     max_age: 68
+
+  # ── GNN huấn luyện trên SoccerNet-GSR THẬT (Kaggle, docs/pipeline/09_improvements.md) ──
+  gnn_real:
+    inherit: gnn
+    checkpoint: outputs/gnn/gnn_real_v1/best.pt
+  # GNN có ReID (node + cạnh), train bằng `gnn.train --use-reid` trên seq có reid.npy (soccer_tracking.reid)
+  gnn_reid:
+    inherit: gnn
+    checkpoint: outputs/gnn/gnn_reid_v1/best.pt
 
   # ── ablation feature GNN (Task 3.11) ──
   gnn_no_bev:

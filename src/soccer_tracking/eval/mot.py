@@ -7,7 +7,8 @@
 gt_df    : frame_id(0-based), id, x1, y1, x2, y2 [, cls, vis]    (datasets.seq.read_mot_gt)
 tracks_df: schema tracks.csv (frame_id, track_id, x1..y2, conf, ...)
 
-Cài: pip install git+https://github.com/JonathonLuiten/TrackEval.git
+Cài: pip install git+https://github.com/SoccerNet/sn-trackeval.git
+(fork của TrackEval, thêm GS-HOTA - cho kết quả MOT y hệt)
 M4 có thể thay bằng script riêng (Task 7.3); giữ nguyên chữ ký hàm để tune.py dùng lại.
 """
 
@@ -31,7 +32,7 @@ METRIC_KEYS = ["HOTA", "DetA", "AssA", "LocA", "MOTA", "MOTP", "IDF1", "IDP", "I
 
 def _write_mot(df: pd.DataFrame, path: Path, id_col: str, gt: bool):
     if len(df) == 0:
-        path.write_text("")
+        path.write_text("", encoding="utf-8")
         return
     w, h = df.x2 - df.x1, df.y2 - df.y1
     cols = [df.frame_id + 1, df[id_col], df.x1, df.y1, w, h]
@@ -55,8 +56,8 @@ def evaluate_tracks(gt_df: pd.DataFrame, tracks_df: pd.DataFrame, n_frames: int,
         _write_mot(gt_df, gdir / "gt" / "gt.txt", "id", gt=True)
         (gdir / "seqinfo.ini").write_text(
             f"[Sequence]\nname={seq}\nimDir=img1\nframeRate=25\nseqLength={n_frames}\n"
-            f"imWidth={width}\nimHeight={height}\nimExt=.jpg\n")
-        (tmp / "seqmap.txt").write_text(f"name\n{seq}\n")
+            f"imWidth={width}\nimHeight={height}\nimExt=.jpg\n", encoding="utf-8")
+        (tmp / "seqmap.txt").write_text(f"name\n{seq}\n", encoding="utf-8")
         tdir = tmp / "trk" / "SOCCER-val" / "trk" / "data"
         tdir.mkdir(parents=True)
         _write_mot(tracks_df, tdir / f"{seq}.txt", "track_id", gt=False)
