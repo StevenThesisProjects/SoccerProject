@@ -1,6 +1,6 @@
 # ReID cho GNN để làm heatmap từng cầu thủ
 
-19/10/2026. Code nằm trong repo (`src/soccer_tracking/reid/`, `tracking/merge.py`, `gsr/merge.py`). Các script chạy từng bước nằm ở `E:\quochuy\reid_work\`. Chưa có số đo trên dữ liệu thật: phần train và đo phải chạy bằng GPU trên máy QH.
+19/10/2026. Code nằm trong repo (`src/soccer_tracking/reid/`, `tracking/merge.py`, `gsr/merge.py`). Tài liệu viết trước khi train nên phần lý do thiết kế còn dùng được; kết quả thật ghi ở mục 6. Các script `.ps1` ở mục 5 là script cục bộ, không nằm trong repo; lệnh tương đương là `python -m soccer_tracking.reid.crops`, `.train`, `.extract`.
 
 ## 1. Vấn đề cần giải quyết
 
@@ -65,8 +65,8 @@ Mỗi script có chế độ `-Quick` để thử trong vài phút, và chạy l
 
 **Kết quả cần gửi lại:** `outputs/reid/reid_r50_v1/metrics.json` và `baseline_hist.json`, cùng `outputs/soccernet_test/kp_reid_test/results/` (`summary_test.csv`, `heatmap_test.csv`).
 
-## 6. Điều chưa biết
+## 6. Kết quả và giới hạn
 
-- Chưa có số thật nào. Các test chỉ chạy trên dữ liệu mô phỏng, để kiểm tra code chạy đúng.
+- Ngưỡng nối 0.6 chọn trên 12 video valid. ReID v1 dùng trong hệ thống cuối; v2 chỉ tăng valid HOTA 78.5 lên 78.8 nên không dùng và không chạy test.
 - Phần nối tracklet chỉ dùng được khi ReID phân biệt được đồng đội. Nếu mAP "cùng đội" thấp thì nối sai sẽ làm heatmap tệ hơn. Ngưỡng chọn trên valid là chỗ kiểm soát việc này.
 - Nếu train GNN trên máy thiếu RAM: giữ `-Stride 10`, hoặc đóng gói lại `gnn_kaggle\work` (đã có `reid.npy`) để train trên Kaggle như lần trước.
