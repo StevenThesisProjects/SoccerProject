@@ -250,9 +250,15 @@ Video dài 218 frame (8.7 s), 1920×1080, camera pan sang phải về phía khun
 | **LK (mặc định)** | 1.43 | **1.63** | **1.69** | **14.0 s** |
 | ECC | 1.24 | 1.43 | 1.52 | 30.8 s |
 
-**Sai số theo mét:** không báo cáo từ clip này, vì clip chưa có nhãn landmark do người gán. Sai số H của nhóm lấy từ nhãn SoccerNet-GSR (49 video test) ở PR bước 2: lệch trung vị 1.77 m khi chỉ dùng GMC và 0.40 m khi ghép NBJW với GMC.
+**Sai số theo landmark gán nhãn:** 30 điểm trên 3 frame (80, 160, 217), không trùng frame calibration.
 
-Line residual trên clip này tăng dần từ 0.5 lên khoảng 2 px, tức là H của GMC có drift nhẹ.
+| Mean | Median | RMSE | P95 | Max |
+|---|---|---|---|---|
+| 0.24 m | 0.20 m | 0.30 m | 0.56 m | 0.66 m (median 3.4 px) |
+
+Lỗi lớn nhất rơi vào điểm sát mép trái ảnh (`half_top`, `cc_top` ở frame 160 và 217). Nguyên nhân có thể là méo ống kính ở rìa ảnh, cộng với drift nhẹ: line residual tăng dần từ 0.5 lên khoảng 2 px.
+
+> ⚠️ 30 điểm nhãn này do Claude đọc bằng mắt trên crop phóng to ×5 (sai số đọc khoảng ±2 px), chỉ là **bản pilot**. M5 cần gán nhãn lại bằng `evaluate annotate` (≥ 20 điểm, nhiều clip) để lấy số liệu cho báo cáo.
 
 **Foot point → mét:** 5 508 detection.
 
