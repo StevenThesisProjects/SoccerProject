@@ -229,7 +229,7 @@ def conf_histogram(all_detections: dict[int, list[Detection]]) -> dict[str, int]
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Step 1 - Player detection v2 (schema 2.0)")
     p.add_argument("--config", type=Path, default=None, help="YAML config (vd configs/step1.yaml)")
-    p.add_argument("--model", required=True, type=Path, help="Đường dẫn best.pt")
+    p.add_argument("--model", required=True, type=Path, help="Đường dẫn trọng số YOLO (.pt)")
     p.add_argument("--video", required=True, type=Path, help="Video đầu vào")
     p.add_argument("--outdir", type=Path, default=None, help="Mặc định outputs/<video>/step1")
     p.add_argument("--conf", type=float, default=None, help="Khuyến nghị 0.1–0.25 cho tracking")
