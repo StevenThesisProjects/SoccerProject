@@ -193,7 +193,7 @@ Toạ độ sân có cờ riêng nên vẫn train chung được với dataset c
 
 ## 5. Kết quả
 
-> ⚠️ **Toàn bộ số liệu có GT dưới đây là trên dữ liệu MÔ PHỎNG** (`sim/`). Nhóm chưa có GT tracking thật (Task 7.2), nên chưa có dữ liệu thật để chấm.
+> ⚠️ **Toàn bộ số liệu có GT trong mục 5 là trên dữ liệu MÔ PHỎNG** (`sim/`), viết trước khi nhóm có SoccerNet-GSR. Kết quả trên 49 video test thật của SoccerNet-GSR nằm trong mô tả PR bước 3 (Tracking).
 >
 > Cách mô phỏng:
 > - 22 cầu thủ + 1 trọng tài, đội hình co cụm ngẫu nhiên.

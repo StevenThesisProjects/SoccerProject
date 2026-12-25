@@ -67,7 +67,7 @@ python -m soccer_tracking.tracking.run --video data/videos/test_video.mp4 \
     --tracker bytetrack D_tuned gnn_tuned --render                                # tracks.csv/json + video
 ```
 
-Chi tiết, kết quả và lệnh train GNN / tune / benchmark: [docs/tracking.md](docs/tracking.md).
+Chi tiết, kết quả và lệnh train GNN / tune / benchmark: [docs/reference/tracking.md](docs/reference/tracking.md).
 
 ## Chạy P2 Homography
 
