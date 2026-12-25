@@ -79,6 +79,12 @@ trackers:
     inherit: B_pitch
     sigma_a: 6.0
 
+  # B_tuned + cost ReID ngay khi ghép (cần reid.npy): để so công bằng với gnn_reid (góp ý PR #8). w_reid chọn trên valid
+  B_tuned_reid:
+    inherit: B_tuned
+    use_reid: true
+    w_reid: 0.5
+
   # ── GNN tracker (Task 3.12) - cần checkpoint đã train ──
   gnn:
     type: gnn

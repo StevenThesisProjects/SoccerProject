@@ -216,7 +216,7 @@ def with_reid(app_by_frame, reid_by_frame, dets_by_frame, hist_dim: int = 48):
 def run_one(inp: dict, name: str, spec: dict, common: dict, team_source: str, team_noise: float = 0.0,
             use_app: bool = True) -> tuple[pd.DataFrame, dict]:
     app_in = inp["app"]
-    if spec.get("type") == "gnn" and inp.get("reid") is not None:
+    if (spec.get("type") == "gnn" or spec.get("use_reid")) and inp.get("reid") is not None:
         app_in = with_reid(app_in, inp["reid"], inp["dets"])
     dets, app, team = filter_classes(inp["dets"], app_in, inp["team"], common.get("classes"))
     teams = make_teams(dets, team_source, team, team_noise)
