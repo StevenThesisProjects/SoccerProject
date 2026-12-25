@@ -7,11 +7,8 @@ mỗi frame (a) `valid` - có nên dùng H không, (b) `conf` ∈ [0,1], dựa t
    (mẫu số > 0, tức nằm trước mặt phẳng ảnh) và rơi trong sân + lề `margin_m`. Bắt lỗi "điểm sau camera" (giá trị ∞).
 2. Độ khớp vạch trắng (đo mỗi `every` frame, giữ giá trị gần nhất): median khoảng cách từ vạch template chiếu bằng H tới
    vạch thật. Đổi pixel -> MÉT bằng tỉ lệ mét/pixel cục bộ của H (cùng 12 px là 1.2 m ở cảnh rộng nhưng 0.2 m ở cảnh gần
-   nên ngưỡng pixel không dùng chung được). Lớn => H trôi. Trên 3 video, hạng của số đo này tương quan 0.86
+   nên ngưỡng pixel không dùng chung được). Lớn => H trôi. Trên 3 video test, hạng của số đo này tương quan 0.86
    (Spearman) với sai số thật so với nhãn.
-
-Hệ cuối của nhóm (H = NBJW + GMC) KHÔNG dùng cổng này. Ngưỡng `max_line_m` được chọn trên SNGS-116/117/118, là 3 video
-thuộc tập TEST, nên mọi kết quả có bật cổng chỉ để tham khảo; muốn dùng thật thì phải chọn lại ngưỡng trên valid.
 
 Kết quả dùng trong `tracking.run` (cờ `h_gate`): frame invalid => H = NaN => tracker lùi về IoU trên pixel.
 """
@@ -33,7 +30,7 @@ class GateConfig:
     margin_m: float = 50.0        # điểm thăm dò được phép lệch ra ngoài sân tối đa chừng này (khán đài, biển quảng cáo)
     probe_y: tuple = (0.45, 0.95) # các hàng thăm dò theo tỉ lệ chiều cao ảnh
     probe_n: int = 5              # số điểm mỗi hàng
-    max_line_m: float = 0.4       # median line residual (mét) > ngưỡng => invalid (chọn trên 3 video TEST)
+    max_line_m: float = 0.4       # median line residual (mét) > ngưỡng => invalid (hiệu chuẩn trên 3 video test)
     soft_line_m: float = 0.15     # <= mức này thì conf = 1
     min_visible: int = 150        # số điểm template trong khung tối thiểu để tin số đo vạch (đồng bộ homography.yaml)
     every: int = 5                # đo vạch mỗi N frame

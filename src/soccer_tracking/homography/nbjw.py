@@ -1,8 +1,8 @@
 """H tự động cho video thật: NBJW (No Bells Just Whistles, CVPR 2024) mỗi `every` frame + ghép với GMC.
 
-Cùng thuật toán đã cho số báo cáo trên 49 video test (lúc đó NBJW chạy trên Kaggle với ảnh đã trích), chỉ khác là chạy
-tại chỗ trên frame của video, lưới điểm theo kích thước video thật, và `fuse` chỉ giữ H của neo gần nhất tối đa `hold`
-frame. Lệnh chạy (NBJW + GMC -> H_per_frame.npy): `python -m soccer_tracking.homography.auto` (xem auto.py).
+Cùng thuật toán đã cho số báo cáo trên 49 video test (calib_kaggle/kaggle_nbjw_calib_ft.ipynb +
+calib_kaggle/kp_fuse.py), chỉ khác là chạy tại chỗ
+trên frame của video thay vì ảnh đã trích, và lưới điểm theo kích thước video thật.
 
 1. `NBJW.calibrate(frame)`: ảnh thu về 960x540 -> 2 mạng HRNet (keypoint sân + vạch) -> keypoint -> hiệu chuẩn camera
    (FramebyFrameCalib.heuristic_voting) -> H ảnh -> sân. Bỏ frame có < `min_kp` keypoint, lỗi chiếu > `max_rep` px,
@@ -11,9 +11,8 @@ frame. Lệnh chạy (NBJW + GMC -> H_per_frame.npy): `python -m soccer_tracking
    lấy trung vị trên lưới điểm ảnh rồi khớp lại H (bỏ được neo NBJW sai).
    H_gmc chỉ cần chuyển động tương đối trong shot.
 
-Cần mã NBJW (https://github.com/mguti97/No-Bells-Just-Whistles, giấy phép GPL-2.0) đúng commit `NBJW_COMMIT` và trọng số
-SV_kp / SV_lines (nhóm dùng bản fine-tune SV_kp_ft / SV_lines_ft). Mã NBJW không nằm trong repo này; chỗ sửa duy nhất là
-`patch_numpy2`. Cách cài: docs/reference/homography.md, mục 5.1.
+Cần mã NBJW (`git clone https://github.com/mguti97/No-Bells-Just-Whistles`, đã vá np.cross cho numpy 2) và trọng số
+SV_kp / SV_lines (bản fine-tune SV_kp_ft / SV_lines_ft từ output Kaggle của kaggle_nbjw_finetune).
 """
 
 from __future__ import annotations
@@ -28,7 +27,6 @@ import numpy as np
 
 SN_OFFSET = np.array([52.5, 34.0])
 S = np.array([[1, 0, SN_OFFSET[0]], [0, 1, SN_OFFSET[1]], [0, 0, 1.0]])   # SoccerNet (tâm sân) -> dự án (góc sân)
-NBJW_COMMIT = "bd993b31c2917096c23bb8aadf148314d17f8345"     # 25/10/2024; patch_numpy2 sửa theo đúng bản này
 KP_T, LN_T = 0.1486, 0.3880          # ngưỡng mặc định của inference.py trong NBJW
 NET_W, NET_H = 960, 540              # kích thước ảnh đưa vào mạng (giống ảnh đã trích cho Kaggle)
 CROSSBAR = (12, 15, 16, 19)          # điểm xà ngang (z = -2.44), không nằm trên mặt sân
@@ -153,18 +151,14 @@ class NBJW:
         return H, info
 
 
-def fuse(n: int, Hk: dict[int, np.ndarray], Hg: np.ndarray, shot: np.ndarray, w: int, h: int, W: int = 25,
-         hold: int = 2, return_counts: bool = False):
+def fuse(n: int, Hk: dict[int, np.ndarray], Hg: np.ndarray, shot: np.ndarray, w: int, h: int, W: int = 25):
     """Ghép H NBJW (dict frame -> H) với chuyển động GMC (Hg: ảnh t -> ảnh đầu shot). -> (H (n,3,3), nguồn từng frame).
 
-    nguồn: 0 = không có, 1 = ghép trung vị, 2 = NBJW gần nhất (frame không có GMC), 3 = GMC từ neo xa hơn W.
-    `hold`: khi không có GMC, H của neo gần nhất chỉ được giữ tối đa chừng này frame, xa hơn thì để NaN. Camera vẫn quay
-    nên H giữ lâu sẽ lệch dần. Mặc định 2 = nửa khoảng cách giữa hai lần chạy NBJW (mỗi 5 frame).
-    `return_counts=True`: trả thêm số neo NBJW đã dùng cho từng frame (0 nếu frame không có H)."""
+    nguồn: 0 = không có, 1 = ghép trung vị, 2 = NBJW gần nhất (frame không có GMC), 3 = GMC từ neo xa hơn W."""
     G = grid(w, h)
     out = np.full((n, 3, 3), np.nan)
-    src, cnt = np.zeros(n, int), np.zeros(n, int)
-    ks = np.array(sorted(Hk), int)
+    src = np.zeros(n, int)
+    ks = np.array(sorted(Hk))
     gok = np.array([np.all(np.isfinite(Hg[t])) for t in range(n)])
     for t in range(n):
         if len(ks) == 0:
@@ -176,14 +170,14 @@ def fuse(n: int, Hk: dict[int, np.ndarray], Hg: np.ndarray, shot: np.ndarray, w:
             ok = np.all(np.isfinite(med), axis=1)
             Hf, _ = cv2.findHomography(G[ok], med[ok], 0) if ok.sum() >= 4 else (None, None)
             if Hf is not None:
-                out[t], src[t], cnt[t] = norm(Hf), 1, len(cands)
+                out[t], src[t] = norm(Hf), 1
                 continue
         same = ks[shot[ks] == shot[t]]
         if not len(same):
             continue
         k = same[np.argmin(np.abs(same - t))]
         if gok[t] and gok[k]:
-            out[t], src[t], cnt[t] = norm(Hk[k] @ np.linalg.inv(Hg[k]) @ Hg[t]), 3, 1
-        elif abs(k - t) <= hold:
-            out[t], src[t], cnt[t] = Hk[k], 2, 1
-    return (out, src, cnt) if return_counts else (out, src)
+            out[t], src[t] = norm(Hk[k] @ np.linalg.inv(Hg[k]) @ Hg[t]), 3
+        elif abs(k - t) <= W:
+            out[t], src[t] = Hk[k], 2
+    return out, src
