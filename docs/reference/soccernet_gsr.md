@@ -76,6 +76,16 @@ Tracker thiếu thư viện (`bytetrack` cần ultralytics, `gnn*` cần torch) 
 | `gs_hota` | như trên | vai trò + đội trái/phải + số áo | GS-HOTA chính thức; thấp cho tới khi có P4 + nhận diện số áo |
 | `image` | IoU bbox trên ảnh | không | So với các bảng MOT thông thường |
 
+**Độ tương đồng trên sân.** `sim = exp(ln(0.05) · (d / 5)²)`, với `d` là khoảng cách hai điểm chân (mét). Tại
+`d = 5 m` thì `sim = 0.05`, tương đương Gaussian σ ≈ 2.04 m. HOTA lấy trung bình trên các ngưỡng 0.05…0.95; IDF1,
+MOTA, IDSW và Frag dùng ngưỡng 0.5, tức `d ≈ 2.4 m`.
+
+**So hai tracker:** `scripts/bootstrap_diff.py` tính chênh lệch từng video và khoảng tin cậy 95% bằng bootstrap theo cặp.
+
+**Heatmap** (`scripts/heatmap_accuracy.py`): lưới 0.5 m, làm mờ Gaussian σ = 2 m, chuẩn hoá tổng bằng 1. Độ đúng là
+`Σ min(A, B)` giữa heatmap dự đoán A và heatmap từ nhãn B (1 là giống hệt, 0 là không chồng nhau). Chỉ số "từng cầu
+thủ" (`best_sim`) so heatmap của mỗi cầu thủ trong nhãn với heatmap của track ID khớp họ nhiều frame nhất.
+
 Kết quả: `results/summary_<split>.md` (gộp toàn bộ video như server SoccerNet), `summary_<split>.csv`,
 `per_seq_<split>.csv` (từng video, để phân tích lỗi 7.5).
 
