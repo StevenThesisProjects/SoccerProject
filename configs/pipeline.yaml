@@ -1,0 +1,49 @@
+# Pipeline P1-P3 cũ:  python -m soccer_tracking.pipeline --config configs/pipeline.yaml
+# Thứ tự chạy: detect -> homography -> team -> track -> analytics  (team chạy TRƯỚC track vì Cost_team cần đội của từng detection;
+# vote đội theo track được áp lại SAU track). Mọi khoá có thể ghi đè bằng CLI:  --set detect.conf=0.15 track.tracker=sort
+
+video: data/videos/test_video.mp4      # video đầu vào (tên file = tên clip: outputs/<clip>/...)
+model: data/models/gsr_yolo11m_1280.pt  # YOLO11m fine-tune trên SoccerNet GSR, imgsz 1280
+out_root: outputs                      # kết quả: <out_root>/<clip>/{step1,homography,team,tracks,analytics}
+
+cache: true                            # bỏ qua bước đã chạy với cùng cấu hình + cùng input (pipeline_cache.json)
+stages:                                # bật/tắt từng khối
+  detect: true
+  homography: true
+  team: true
+  track: true
+  analytics: true
+
+detect:                                # step1_detect (xem configs/step1.yaml cho mặc định đầy đủ)
+  conf: 0.1                            # thấp để tracker tự chia high/low
+  iou: 0.45
+  imgsz: 1280                          # 960 nhanh hơn ~1.6x nhưng bỏ sót cầu thủ nhỏ
+  half: true                           # FP16 (chỉ CUDA)
+  batch: 1                             # > 1: nhiều frame/lần predict (nhanh hơn trên GPU)
+  device: auto                         # auto | cuda | cpu
+  max_frames: null                     # đặt số nhỏ để chạy thử
+  save_video: false                    # true = ghi video vẽ box (chậm hơn đáng kể)
+
+homography:
+  method: null                         # orb | sift | lk | ecc | null = theo configs/homography.yaml
+  # Lần đầu với clip mới phải calibrate tay (calibrate init/click) -> outputs/<clip>/homography/H_shots.json
+
+team:
+  config: null                         # null = outputs/team_test/eval/best_config.json nếu có, không thì mặc định (HSV hist + K-means)
+  fit_stride: 1                        # học K-means trên 1 mẫu mỗi N detection (clip dài: 5-10)
+  vote_by_track: true                  # vote đội theo track sau khi chạy tracker
+  gk_by_position: true                 # thủ môn: đội theo vị trí trên sân (team/goalkeeper.py), thay cho màu áo
+
+track:
+  tracker: D_pitch_team_oc             # tên trong configs/tracker.yaml
+  h_mode: dynamic                      # dynamic | fixed | none
+  team_source: file                    # file (dùng team ở trên) | class | none
+  h_gate: true                         # bỏ H ở frame không đạt cổng chất lượng (H_gate.npz) -> tracker dùng IoU pixel
+  render: false                        # true = xuất tracks.mp4 (chậm)
+
+analytics:
+  config: configs/analytics.yaml
+  video: false                         # true = xuất thêm video minimap (mặc định chỉ heatmap)
+  max_frames: null
+
+profile: true                          # in + lưu bảng thời gian từng khối (pipeline_profile.json/.md)

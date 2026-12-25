@@ -1,0 +1,21 @@
+# P5 Analytics - python -m soccer_tracking.analytics.run --config configs/analytics.yaml ...
+fps: null              # null = đọc từ video (hoặc 25 nếu không có video)
+outputs:               # MẶC ĐỊNH CHỈ HEATMAP; bật thêm khi cần
+  heatmap: true        # heatmap/*.jpg: từng đội, toàn bộ cầu thủ, từng cầu thủ
+  trajectories: false  # trajectories.csv / .json
+  video: false         # <clip>_minimap.mp4
+trajectory:
+  min_frames: 25       # bỏ track ngắn hơn (ID lẻ)
+  max_gap: 12          # nội suy khe ≤ N frame; khe dài hơn cắt đoạn
+  smooth_window: 7     # Savitzky-Golay làm mịn nhẹ (lẻ)
+  smooth_poly: 2
+  jump_speed: 15.0     # m/s: loại điểm nhảy vô lý
+  keep_predicted: true
+heatmap:
+  cell: 0.5            # m / ô lưới
+  sigma_m: 2.0         # Gaussian (KDE) σ, mét
+  min_frames: 50       # chỉ vẽ heatmap cá nhân cho track đủ dài
+  per_player: true
+video:
+  max_frames: null
+  max_width: 1280
