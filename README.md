@@ -22,6 +22,18 @@ src/soccer_tracking/
 tests/              pytest
 ```
 
+## Phân công
+
+| Thành viên | Phần phụ trách | Code | Phần có dùng AI (Claude) |
+|---|---|---|---|
+| Quốc Huy (@hquochuy2004) | Detection, định dạng dữ liệu | `step1_detect.py`, `io.py`, `types.py` | Claude hỗ trợ viết code và test |
+| Quốc Huy | Tracking, GNN | `tracking/`, `gnn/`, `appearance.py` | Claude hỗ trợ viết code và test |
+| Quốc Huy | Dữ liệu, mô phỏng, đánh giá | `datasets/`, `sim/`, `eval/`, `tests/`, CI | Claude hỗ trợ code và đáp án test |
+| Quân (@quanvo25) | Homography | `homography/`, `docs/homography.md` | Claude hỗ trợ code; Quân click calibration và gán nhãn đánh giá |
+| Quân | Quỹ đạo và heatmap | `analytics/` (vào repo ở bước 6) | ... |
+
+Ba commit ngày 04/10: dabd8af (khung repo, detection) và 4b69f5d (tracking) là phần của Huy, ee499af (homography) là phần của Quân.
+
 ## Cài đặt
 
 ```bash
