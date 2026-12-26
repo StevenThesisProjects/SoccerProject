@@ -7,7 +7,7 @@ dependencies:
   - python=3.11
   - pytorch>=2.1
   - torchvision>=0.16
-  - pytorch-cuda=12.1      # xoá dòng này nếu máy không có GPU NVIDIA
+  - pytorch-cuda=12.1      
   - numpy>=1.24,<3
   - pandas>=2.0
   - pyarrow>=14
@@ -23,6 +23,7 @@ dependencies:
       - opencv-python>=4.8
       - lap>=0.5.12
       - torch_geometric>=2.5
-      - git+https://github.com/JonathonLuiten/TrackEval.git
+      - git+https://github.com/SoccerNet/sn-trackeval.git@9c25232f6f2b56c9f203f1eb55784ff1e97df683  
+      - SoccerNet
       - ruff>=0.5
       - -e .

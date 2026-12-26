@@ -122,7 +122,7 @@ tracks = run_tracker(tracker, dets_by_frame, H_per_frame, teams_by_frame, appear
 Tạo từ clip nhóm: `python -m soccer_tracking.datasets.from_clip --video ... --split train`;
 từ SportsMOT/SoccerNet: `python -m soccer_tracking.datasets.convert_mot ...`; mô phỏng: `python -m soccer_tracking.sim.make_dataset`.
 
-## 4. Homography (P2, chi tiết: docs/homography.md)
+## 4. Homography (P2, chi tiết: docs/reference/homography.md)
 
 Thư mục `outputs/<clip>/homography/`:
 
@@ -137,7 +137,22 @@ Thư mục `outputs/<clip>/homography/`:
 
 Dùng trong tracker: `H = np.load(".../H_per_frame.npy")` rồi `tracker.update(frame_id, dets, H=H[frame_id] if np.isfinite(H[frame_id]).all() else None)`.
 
-## 5. File khác (sẽ chốt khi tới task tương ứng)
+## 5. Analytics & team (P4–P5)
+
+### Quỹ đạo cầu thủ (P5) – `outputs/<clip>/analytics/trajectories.csv|json`
+
+CSV, mỗi dòng 1 cầu thủ ở 1 frame, cột đầu là schema bắt buộc: `player_id, team, frame, X_m, Y_m`, kèm `t_s, X_raw, Y_raw, is_interp, class_id`.
+`team`: 0/1 hai đội, 2 trọng tài, −1 chưa biết (hằng số theo track). `X_m, Y_m` là vị trí **đã làm mịn** (Savitzky–Golay nhẹ); `X_raw, Y_raw` là gốc.
+JSON: `{"meta": {fps, pitch_m, columns, team_codes, n_players, ...}, "players": {"<id>": {team, class_id, frames[], X_m[], Y_m[]}}}`.
+Bảng thống kê: `player_stats.csv` (`distance_m, mean_speed_ms, max_speed_ms/kmh, max_accel_ms2, max_decel_ms2, high_speed_dist_m, sprint_time_s, clipped_ratio`), `team_stats.csv`.
+Mô tả: `docs/pipeline/07_analytics.md`.
+
+### Đội theo detection (P4) – `outputs/<clip>/team/det_team.npy`
+
+`int8 (N_det,)` cùng thứ tự dòng `detections_v2` (frame tăng dần, rồi thứ tự trong frame); 0/1 đội, 2 trọng tài, −1 chưa biết.
+Đọc tự động bởi `tracking.run --team-source file`. Mô tả: `docs/pipeline/06_team_classifier.md`.
+
+## 6. File khác (sẽ chốt khi tới task tương ứng)
 
 | File | Owner | Ghi chú |
 |---|---|---|

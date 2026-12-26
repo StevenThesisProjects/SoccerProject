@@ -64,6 +64,6 @@ def test_tracks_csv_and_mot(tmp_path):
     df = load_tracks_csv(csv)
     assert len(df) == 3 and df["X_m"].isna().sum() == 1
     mot = tracks_to_mot(csv, tmp_path / "tracks_mot.txt")
-    first = mot.read_text().splitlines()[0].split(",")
+    first = mot.read_text(encoding="utf-8").splitlines()[0].split(",")
     assert first[0] == "1" and first[1] == "1"  # frame 1-based
     assert float(first[4]) == pytest.approx(19.5)  # width
