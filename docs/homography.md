@@ -1,6 +1,6 @@
 # P2 – Homography: ghi chú nghiên cứu & hướng dẫn
 
-Owner: C2 · Hỗ trợ: M5 · Code: `src/soccer_tracking/homography/` · Config: `configs/homography.yaml`
+Owner: Quân · Code: `src/soccer_tracking/homography/` · Config: `configs/homography.yaml`
 
 Quy ước toàn dự án: **H ánh xạ pixel ảnh → mét trên sân** (image → pitch), `H` 3×3, chuẩn hoá `H[2,2] = 1`.
 
@@ -230,18 +230,18 @@ Mỗi frame ăn theo anchor gần nhất trong cùng shot.
 
 ---
 
-## 6. Kết quả trên `test_video.mp4`
+## 6. Kết quả
 
-Video dài 218 frame (8.7 s), 1920×1080, camera pan sang phải về phía khung thành, chỉ có 1 shot.
+`test_video.mp4` dài 218 frame (8.7 s), 1920×1080, camera pan sang phải về phía khung thành, chỉ có 1 shot.
 
-**Calibration:** 12 điểm tại frame 0, sau đó refine theo vạch.
+**Calibration (`test_video`):** 12 điểm tại frame 0, sau đó refine theo vạch.
 
 | | Giá trị |
 |---|---|
-| RMSE điểm click | 0.15 m (3.1 px) |
+| RMSE điểm click | 0.14 m (3.2 px) |
 | Line residual | 0.5 px |
 
-**So sánh phương pháp GMC:** line residual là median khoảng cách từ vạch template tới vạch thật, đo mỗi 5 frame, không cần nhãn.
+**So sánh phương pháp GMC:** line residual là median khoảng cách từ vạch template tới vạch thật, đo mỗi 5 frame, không cần nhãn. Bảng này đo với calibration cũ, trước khi Quân click lại frame 0.
 
 | Cấu hình | Median (px) | P95 (px) | Max (px) | Thời gian |
 |---|---|---|---|---|
@@ -250,15 +250,22 @@ Video dài 218 frame (8.7 s), 1920×1080, camera pan sang phải về phía khun
 | **LK (mặc định)** | 1.43 | **1.63** | **1.69** | **14.0 s** |
 | ECC | 1.24 | 1.43 | 1.52 | 30.8 s |
 
-**Sai số theo landmark gán nhãn:** 30 điểm trên 3 frame (80, 160, 217), không trùng frame calibration.
+**Sai số theo landmark gán nhãn:** Quân click calibration và gán nhãn bằng `evaluate annotate` trên 5 clip của 5 trận (20 frame, 144 điểm). Frame gán nhãn không trùng frame calibration. H tính bằng `dynamic --no-drift` (GMC từ frame calibration, không tự tái neo).
 
-| Mean | Median | RMSE | P95 | Max |
-|---|---|---|---|---|
-| 0.24 m | 0.20 m | 0.30 m | 0.56 m | 0.66 m (median 3.4 px) |
+| Clip | Frame calibration | Frame gán nhãn | Số điểm | Mean | Median | RMSE | P95 | Max |
+|---|---|---|---|---|---|---|---|---|
+| test_video | 0 | 40, 100, 150, 200 | 36 | 0.22 m | 0.21 m | 0.27 m | 0.47 m | 0.57 m |
+| SNGS-021 | 270, 360, 600 | 100, 420, 540, 700 | 26 | 0.97 m | 0.33 m | 1.81 m | 4.77 m | 5.71 m |
+| SNGS-116 | 0, 450 | 120, 270, 360, 540 | 28 | 0.22 m | 0.14 m | 0.30 m | 0.68 m | 0.91 m |
+| SNGS-135 | 0, 360 | 90, 200, 270, 450 | 27 | 0.50 m | 0.33 m | 0.72 m | 1.59 m | 2.07 m |
+| SNGS-187 | 0, 540 | 120, 270, 450, 660 | 27 | 1.04 m | 0.26 m | 1.91 m | 4.67 m | 4.73 m |
+| **Gộp** | | | **144** | **0.56 m** | **0.22 m** | **1.18 m** | **2.56 m** | **5.71 m** |
 
-Lỗi lớn nhất rơi vào điểm sát mép trái ảnh (`half_top`, `cc_top` ở frame 160 và 217). Nguyên nhân có thể là méo ống kính ở rìa ảnh, cộng với drift nhẹ: line residual tăng dần từ 0.5 lên khoảng 2 px.
+Nhận xét:
 
-> ⚠️ 30 điểm nhãn này do Claude đọc bằng mắt trên crop phóng to ×5 (sai số đọc khoảng ±2 px), chỉ là **bản pilot**. M5 cần gán nhãn lại bằng `evaluate annotate` (≥ 20 điểm, nhiều clip) để lấy số liệu cho báo cáo.
+- 79% số điểm lệch dưới 0.5 m, 88% dưới 1 m.
+- Sai số lớn tập trung ở frame 420 của SNGS-021 và frame 450 của SNGS-187 (lệch 4–6 m ở nhiều điểm). Camera quay nhanh nên H lan truyền từ frame calibration bị trôi. Nếu không tính hai frame này thì mean còn 0.32 m.
+- Bảng này thay cho số pilot trước đây (30 điểm trên một clip, do AI đọc bằng mắt). Số pilot không dùng nữa.
 
 **Foot point → mét:** 5 508 detection.
 
