@@ -11,7 +11,7 @@ tqdm>=4.65
 scipy>=1.11          # linear_sum_assignment (Hungarian)
 lap>=0.5.12          # ByteTrack của Ultralytics
 torch_geometric>=2.5 # GNN tracker (P3) - bản pure-python, không cần torch-scatter
-sn-trackeval @ git+https://github.com/SoccerNet/sn-trackeval.git   # TrackEval bản SoccerNet: HOTA/IDF1/MOTA + GS-HOTA
+sn-trackeval @ git+https://github.com/SoccerNet/sn-trackeval.git@9c25232f6f2b56c9f203f1eb55784ff1e97df683  
 SoccerNet            # tải dataset SoccerNet-GSR (docs/reference/soccernet_gsr.md)
 scikit-learn>=1.3    # K-means team classifier, F1/AUC cho GNN
 matplotlib>=3.7
