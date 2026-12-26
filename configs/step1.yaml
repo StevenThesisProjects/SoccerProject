@@ -1,0 +1,13 @@
+# Step 1 - Detection (Task 0.1). CLI ghi đè được mọi khoá.
+conf: 0.1          # 0.1–0.25. KHÔNG dùng 0.7 như v1: ByteTrack cần box conf thấp cho tầng 2
+iou: 0.45          # NMS IoU
+imgsz: 1280
+half: true         # FP16 (chỉ CUDA)
+device: auto       # auto | cuda | cpu
+classes: null      # null = tất cả class; vd [1, 2] để lấy player + goalkeeper
+max_frames: null   # đặt số nhỏ (vd 300) để test nhanh
+sample_frame: 50
+save_video: true
+vis_conf: 0.5      # chỉ ảnh hưởng hình vẽ, KHÔNG lọc dữ liệu lưu
+format: parquet    # parquet | pkl
+outdir: null       # null -> outputs/<tên video>/step1

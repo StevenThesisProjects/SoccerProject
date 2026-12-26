@@ -1,0 +1,127 @@
+# P3 Tracking - mọi tracker chọn bằng tên (python -m soccer_tracking.tracking.run --tracker <tên>)
+# Ablation Task 7.4:  A = bytetrack | B = B_pitch | C = C_pitch_team | D = D_pitch_team_oc | GNN = gnn
+default: D_pitch_team_oc
+
+common:
+  classes: [player, goalkeeper, referee]   # bóng không đưa vào tracker cầu thủ
+  team_source: class      # class: trọng tài=2, còn lại chưa biết | mock: tất cả 0 | file: det_team.npy của M3
+
+trackers:
+  # ── A) baseline Ultralytics ByteTrack trên pixel (Task 3.2) ──
+  bytetrack:
+    type: bytetrack
+    track_high_thresh: 0.5
+    track_low_thresh: 0.1
+    new_track_thresh: 0.6
+    track_buffer: 30
+    match_thresh: 0.8
+    fuse_score: true
+
+  # ── baseline cổ điển tự cài: KF [u,v,s,r,..] + Hungarian IoU (Task 3.3) ──
+  sort:
+    type: sort
+    det_thresh: 0.5
+    iou_thresh: 0.3
+    max_age: 30
+    min_hits: 3
+  sort_2stage:
+    inherit: sort
+    two_stage: true
+
+  # ── B) Pitch-plane KF [X,Y,Vx,Vy] + D_BEV/IoU, gating v <= 10 m/s, 2 tầng (Task 3.4, 3.5) ──
+  B_pitch:
+    type: pitch
+    high_thresh: 0.5
+    low_thresh: 0.1
+    new_track_thresh: 0.6
+    match_thresh: 0.75
+    match_thresh_low: 0.6
+    max_age: 30
+    min_hits: 3
+    v_max: 10.0
+    gate_margin: 1.5
+    d_norm: 3.0
+    w_dist: 1.0
+    w_iou: 1.0
+    sigma_a: 3.0          # Q: nhiễu gia tốc (m/s²)
+    sigma_px: 3.0         # R: nhiễu foot point (px) -> đổi ra mét theo Jacobian của H
+    use_team: false
+    use_ocm: false
+    use_ocr: false
+    use_oru: false
+
+  # ── C) B + Cost_team ──
+  C_pitch_team:
+    inherit: B_pitch
+    use_team: true
+    w_team: 0.2           # MỀM: w_team=1 làm IDSW bùng nổ khi team classifier sai 5–15% (docs/tracking.md §5.3)
+
+  # ── D) C + OC-SORT (OCM, OCR, ORU) (Task 3.6) ──
+  D_pitch_team_oc:
+    inherit: C_pitch_team
+    use_ocm: true
+    w_ocm: 0.2
+    ocm_delta: 3
+    use_ocr: true
+    ocr_thresh: 0.8
+    use_oru: true
+
+  # ── D + màu áo (đặc trưng appearance.py) ──
+  D_pitch_team_oc_app:
+    inherit: D_pitch_team_oc
+    use_app: true
+    w_app: 0.5
+
+  # ── GNN tracker (Task 3.12) - cần checkpoint đã train ──
+  gnn:
+    type: gnn
+    checkpoint: outputs/gnn/gnn_synth_v1/best.pt
+    window: 10
+    k_neighbors: 3
+    edge_thresh: 0.5
+    edge_thresh_low: 0.7
+    high_thresh: 0.5
+    low_thresh: 0.1
+    new_track_thresh: 0.6
+    max_age: 30
+    min_hits: 3
+    use_ocr: true
+
+  # ── Tham số tốt nhất sau random search 40 trial trên sim/val (Task 3.8) - CHƯA tune trên clip thật ──
+  D_tuned:
+    inherit: D_pitch_team_oc
+    high_thresh: 0.508
+    new_track_thresh: 0.608
+    match_thresh: 0.94
+    match_thresh_low: 0.404
+    max_age: 50
+    gate_margin: 0.982
+    d_norm: 2.313
+    w_dist: 0.609
+    w_iou: 0.036
+    sigma_a: 6.241
+    sigma_px: 4.219
+    w_team: 0.2
+    w_ocm: 0.096
+    ocr_thresh: 0.863
+
+  gnn_tuned:              # random search 12 trial trên sim/val
+    inherit: gnn
+    window: 8
+    k_neighbors: 5
+    edge_thresh: 0.672
+    edge_thresh_low: 0.532
+    high_thresh: 0.37
+    new_track_thresh: 0.584
+    max_age: 68
+
+  # ── ablation feature GNN (Task 3.11) ──
+  gnn_no_bev:
+    inherit: gnn
+    checkpoint: outputs/gnn/abl_no_bev/best.pt
+  gnn_no_app:
+    inherit: gnn
+    checkpoint: outputs/gnn/abl_no_app/best.pt
+  gnn_no_bev_no_app:
+    inherit: gnn
+    checkpoint: outputs/gnn/abl_no_bev_no_app/best.pt

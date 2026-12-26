@@ -1,0 +1,18 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Bộ nhẹ: test không cần torch/ultralytics/GPU
+      - run: pip install numpy pandas pyarrow pyyaml tqdm scipy matplotlib opencv-python-headless==5.0.0.93 pytest ruff
+      - run: pip install "trackeval @ git+https://github.com/JonathonLuiten/TrackEval.git@12c8791b303e0a0b50f753af204249e622d0281a"
+      - run: ruff check src tests
+      - run: pytest -q
